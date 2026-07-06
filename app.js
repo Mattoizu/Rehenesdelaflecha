@@ -1665,6 +1665,9 @@ function renderTradePanel(item) {
       <h3 class="trade-panel-title">Proponer intercambio</h3>
       <p style="color:var(--muted);font-size:.75rem;margin-bottom:10px">El otro jugador debe aceptar.</p>
       <div style="display:grid;gap:8px">
+        <label>Con quien
+          <select id="tp-trade-to">${othersOpts}</select>
+        </label>
         <label>Tu ofreces (objeto, opcional)
           <select id="tp-offer-item"><option value="">-- Sin objeto --</option>${invOpts}</select>
         </label>
@@ -1674,19 +1677,62 @@ function renderTradePanel(item) {
           <label style="font-size:.72rem">PC<input id="tp-offer-pc" type="number" min="0" value="0" /></label>
         </div>
         <label>A cambio de (objeto, opcional)
-          <input id="tp-request-item" placeholder="Nombre del objeto o dejar en blanco..." />
+          <div class="item-search-wrap" id="tp-request-search-wrap">
+            <input id="tp-request-item" autocomplete="off" placeholder="Busca en el inventario de tu companero..." />
+            <input type="hidden" id="tp-request-item-id" value="" />
+            <div class="item-search-results hidden" id="tp-request-search-results"></div>
+          </div>
         </label>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
           <label style="font-size:.72rem">PO<input id="tp-request-po" type="number" min="0" value="0" /></label>
           <label style="font-size:.72rem">PP<input id="tp-request-pp" type="number" min="0" value="0" /></label>
           <label style="font-size:.72rem">PC<input id="tp-request-pc" type="number" min="0" value="0" /></label>
         </div>
-        <label>Con quien
-          <select id="tp-trade-to">${othersOpts}</select>
-        </label>
-        <button class="small-button gold-button" id="tp-trade-btn" style="width:100%;margin-top:4px" ${!invOpts ? 'disabled' : ''}>Proponer intercambio</button>
+        <button class="small-button gold-button" id="tp-trade-btn" style="width:100%;margin-top:4px">Proponer intercambio</button>
       </div>
     </div>`;
+}
+
+// Wires the "A cambio de" search box so it looks up items in the CURRENTLY SELECTED
+// trade partner's inventory (not the sender's own). Must be re-attached every time
+// renderTradePanel()'s HTML is re-inserted, since the elements are brand new each render.
+function wireTradePanelEvents(item) {
+  const toSelect = document.querySelector("#tp-trade-to");
+  const reqInput = document.querySelector("#tp-request-item");
+  const reqIdInput = document.querySelector("#tp-request-item-id");
+  const reqResults = document.querySelector("#tp-request-search-results");
+  if (!toSelect || !reqInput || !reqIdInput || !reqResults) return;
+
+  const resetRequestField = () => {
+    reqInput.value = "";
+    reqIdInput.value = "";
+    reqResults.classList.add("hidden");
+    reqResults.innerHTML = "";
+  };
+  toSelect.addEventListener("change", resetRequestField);
+
+  reqInput.addEventListener("input", () => {
+    reqIdInput.value = "";
+    const q = reqInput.value.trim().toLowerCase();
+    const target = state.characters.find(c => c.id === toSelect.value);
+    if (!target || q.length < 1) { reqResults.classList.add("hidden"); reqResults.innerHTML = ""; return; }
+    const matches = target.inventory.filter(i => i[3] !== "Historia" && i[1].toLowerCase().includes(q)).slice(0, 8);
+    if (!matches.length) { reqResults.classList.add("hidden"); reqResults.innerHTML = ""; return; }
+    reqResults.innerHTML = matches.map(i => `
+      <button type="button" class="search-result-item" data-req-item-id="${escapeHtml(i[0])}" data-req-item-name="${escapeHtml(i[1])}">
+        <span class="search-result-name">${escapeHtml(i[1])}</span>
+        <span class="search-result-meta">${escapeHtml(i[3])} · x${i[2]}</span>
+      </button>`).join("");
+    reqResults.classList.remove("hidden");
+  });
+
+  reqResults.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-req-item-id]");
+    if (!btn) return;
+    reqInput.value = btn.dataset.reqItemName;
+    reqIdInput.value = btn.dataset.reqItemId;
+    reqResults.classList.add("hidden");
+  });
 }
 
 function getActiveTab() {
@@ -1852,6 +1898,7 @@ function renderInventory() {
     <div class="inv-panel" id="inv-mochila">${mochilaSections || '<p class="helper-copy">La mochila esta vacia.</p>'}</div>
     <div class="inv-panel" id="inv-envios">${renderTradePanel(item)}</div>
 `;
+  wireTradePanelEvents(item);
 
   // Restore active tab
   setActiveTab(activeTab);
@@ -1985,23 +2032,56 @@ document.addEventListener("click", (event) => {
     } else if (trade.type === "exchange") {
       const sender = state.characters.find(c => c.id === trade.fromId);
       if (sender) {
-        // Transfer offered item
+        sender.currency ||= { ...EMPTY_CURRENCY };
+        item.currency ||= { ...EMPTY_CURRENCY };
+        // Make sure both sides can still actually afford what they promised before moving
+        // anything — otherwise coins get created out of thin air if a balance changed meanwhile.
+        const shortOn = ["po", "pp", "pc"].find((coin) => {
+          const offerKey = coin === "po" ? "offerPO" : coin === "pp" ? "offerPP" : "offerPC";
+          const requestKey = coin === "po" ? "requestPO" : coin === "pp" ? "requestPP" : "requestPC";
+          return (trade[offerKey] || 0) > (sender.currency[coin] || 0) || (trade[requestKey] || 0) > (item.currency[coin] || 0);
+        });
+        if (shortOn) {
+          showToast(`Ya no hay suficiente ${shortOn.toUpperCase()} para completar este intercambio.`);
+          return;
+        }
+        // Transfer offered item (sender -> receiver)
         const sIdx = sender.inventory.findIndex(i => i[0] === trade.offeredItemId);
         if (sIdx !== -1) {
           const sent = sender.inventory.splice(sIdx, 1)[0];
           sender.equipped = sender.equipped.filter(id => id !== sent[0]);
           item.inventory.push(sent);
         }
-        // Transfer PO from sender to receiver (offer PO)
-        if (trade.offerPO > 0) {
-          sender.currency.po = Math.max(0, (sender.currency.po || 0) - trade.offerPO);
-          item.currency.po = (item.currency.po || 0) + trade.offerPO;
+        // Transfer requested item (receiver -> sender) — this was previously never applied.
+        if (trade.requestItemId || trade.requestItem) {
+          let rIdx = trade.requestItemId ? item.inventory.findIndex(i => i[0] === trade.requestItemId) : -1;
+          if (rIdx === -1 && trade.requestItem) {
+            rIdx = item.inventory.findIndex(i => i[1].toLowerCase() === trade.requestItem.toLowerCase());
+          }
+          if (rIdx !== -1) {
+            const requested = item.inventory.splice(rIdx, 1)[0];
+            item.equipped = item.equipped.filter(id => id !== requested[0]);
+            sender.inventory.push(requested);
+          } else {
+            showToast(`Ya no tenias "${trade.requestItem}" - se completo el resto del intercambio.`);
+          }
         }
-        // Transfer PO from receiver to sender (requested PO)
-        if (trade.requestPO > 0) {
-          item.currency.po = Math.max(0, (item.currency.po || 0) - trade.requestPO);
-          sender.currency.po = (sender.currency.po || 0) + trade.requestPO;
-        }
+        // Coins: the offer moves sender -> receiver, the request moves receiver -> sender.
+        // (Previously only PO moved either direction; PP and PC were silently ignored.)
+        ["po", "pp", "pc"].forEach((coin) => {
+          const offerKey = coin === "po" ? "offerPO" : coin === "pp" ? "offerPP" : "offerPC";
+          const requestKey = coin === "po" ? "requestPO" : coin === "pp" ? "requestPP" : "requestPC";
+          const offerAmt = trade[offerKey] || 0;
+          const requestAmt = trade[requestKey] || 0;
+          if (offerAmt > 0) {
+            sender.currency[coin] -= offerAmt;
+            item.currency[coin] = (item.currency[coin] || 0) + offerAmt;
+          }
+          if (requestAmt > 0) {
+            item.currency[coin] -= requestAmt;
+            sender.currency[coin] = (sender.currency[coin] || 0) + requestAmt;
+          }
+        });
         addActivity("Intercambio aceptado con " + trade.fromName + ".");
       }
     }
@@ -2128,6 +2208,7 @@ document.addEventListener("click", (event) => {
     if (!item) return;
     const itemId = document.querySelector("#tp-offer-item")?.value;
     const requestName = document.querySelector("#tp-request-item")?.value.trim();
+    const requestItemIdRaw = document.querySelector("#tp-request-item-id")?.value || "";
     const toId = document.querySelector("#tp-trade-to")?.value;
     if (!toId) return;
     // The offered item is optional — a player can propose a trade using only coins.
@@ -2135,6 +2216,14 @@ document.addEventListener("click", (event) => {
     if (itemId && !offeredItem) return;
     const target = state.characters.find(c => c.id === toId);
     if (!target) return;
+    // Resolve what's being requested against the TARGET's inventory (not our own) —
+    // prefer the id picked from the search dropdown, fall back to an exact name match.
+    let requestItemId = requestItemIdRaw && target.inventory.some(i => i[0] === requestItemIdRaw) ? requestItemIdRaw : null;
+    if (!requestItemId && requestName) {
+      const foundByName = target.inventory.find(i => i[1].toLowerCase() === requestName.toLowerCase());
+      if (foundByName) requestItemId = foundByName[0];
+    }
+    if (requestName && !requestItemId) { showToast(`"${requestName}" no esta en el inventario de ${target.name}.`); return; }
     target.pendingTrades = target.pendingTrades || [];
     const offerPO = parseInt(document.querySelector("#tp-offer-po")?.value) || 0;
     const offerPP = parseInt(document.querySelector("#tp-offer-pp")?.value) || 0;
@@ -2148,7 +2237,8 @@ document.addEventListener("click", (event) => {
       offerItem: offeredItem ? offeredItem[1] : "", requestItem: requestName || "",
       offerPO, offerPP, offerPC, requestPO, requestPP, requestPC,
       fromId: item.id, fromName: item.name,
-      offeredItemId: offeredItem ? itemId : null, ts: Date.now()
+      offeredItemId: offeredItem ? itemId : null,
+      requestItemId: requestItemId || null, ts: Date.now()
     });
     saveState(); showToast(`Intercambio propuesto a ${target.name}.`);
     return;
