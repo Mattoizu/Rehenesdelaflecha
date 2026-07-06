@@ -1642,6 +1642,13 @@ function renderTradePanel(item) {
   const othersOpts = others.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
   const invItems = item.inventory.filter(i => i[3] !== "Historia");
   const invOpts = invItems.map(i => `<option value="${i[0]}">${escapeHtml(i[1])} x${i[2]}</option>`).join("");
+  // A <select> without any pre-selected option defaults to its first entry — so the
+  // "A cambio de" list below must start out populated with THAT same first character's items.
+  const defaultTarget = others[0];
+  const requestOptsFor = (target) => {
+    const items = target ? target.inventory.filter(i => i[3] !== "Historia") : [];
+    return '<option value="">-- Sin objeto --</option>' + items.map(i => `<option value="${i[0]}">${escapeHtml(i[1])} x${i[2]}</option>`).join("");
+  };
 
   return `
     <div class="trade-panel-section">
@@ -1677,11 +1684,7 @@ function renderTradePanel(item) {
           <label style="font-size:.72rem">PC<input id="tp-offer-pc" type="number" min="0" value="0" /></label>
         </div>
         <label>A cambio de (objeto, opcional)
-          <div class="item-search-wrap" id="tp-request-search-wrap">
-            <input id="tp-request-item" autocomplete="off" placeholder="Busca en el inventario de tu companero..." />
-            <input type="hidden" id="tp-request-item-id" value="" />
-            <div class="item-search-results hidden" id="tp-request-search-results"></div>
-          </div>
+          <select id="tp-request-item">${requestOptsFor(defaultTarget)}</select>
         </label>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
           <label style="font-size:.72rem">PO<input id="tp-request-po" type="number" min="0" value="0" /></label>
@@ -1693,45 +1696,17 @@ function renderTradePanel(item) {
     </div>`;
 }
 
-// Wires the "A cambio de" search box so it looks up items in the CURRENTLY SELECTED
-// trade partner's inventory (not the sender's own). Must be re-attached every time
-// renderTradePanel()'s HTML is re-inserted, since the elements are brand new each render.
+// Repopulates "A cambio de" with whoever is currently picked in "Con quien", so it's
+// always a straight list of THAT character's items — same behavior as "Tu ofreces".
+// Must be re-attached every time renderTradePanel()'s HTML is re-inserted.
 function wireTradePanelEvents(item) {
   const toSelect = document.querySelector("#tp-trade-to");
-  const reqInput = document.querySelector("#tp-request-item");
-  const reqIdInput = document.querySelector("#tp-request-item-id");
-  const reqResults = document.querySelector("#tp-request-search-results");
-  if (!toSelect || !reqInput || !reqIdInput || !reqResults) return;
-
-  const resetRequestField = () => {
-    reqInput.value = "";
-    reqIdInput.value = "";
-    reqResults.classList.add("hidden");
-    reqResults.innerHTML = "";
-  };
-  toSelect.addEventListener("change", resetRequestField);
-
-  reqInput.addEventListener("input", () => {
-    reqIdInput.value = "";
-    const q = reqInput.value.trim().toLowerCase();
+  const reqSelect = document.querySelector("#tp-request-item");
+  if (!toSelect || !reqSelect) return;
+  toSelect.addEventListener("change", () => {
     const target = state.characters.find(c => c.id === toSelect.value);
-    if (!target || q.length < 1) { reqResults.classList.add("hidden"); reqResults.innerHTML = ""; return; }
-    const matches = target.inventory.filter(i => i[3] !== "Historia" && i[1].toLowerCase().includes(q)).slice(0, 8);
-    if (!matches.length) { reqResults.classList.add("hidden"); reqResults.innerHTML = ""; return; }
-    reqResults.innerHTML = matches.map(i => `
-      <button type="button" class="search-result-item" data-req-item-id="${escapeHtml(i[0])}" data-req-item-name="${escapeHtml(i[1])}">
-        <span class="search-result-name">${escapeHtml(i[1])}</span>
-        <span class="search-result-meta">${escapeHtml(i[3])} · x${i[2]}</span>
-      </button>`).join("");
-    reqResults.classList.remove("hidden");
-  });
-
-  reqResults.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-req-item-id]");
-    if (!btn) return;
-    reqInput.value = btn.dataset.reqItemName;
-    reqIdInput.value = btn.dataset.reqItemId;
-    reqResults.classList.add("hidden");
+    const items = target ? target.inventory.filter(i => i[3] !== "Historia") : [];
+    reqSelect.innerHTML = '<option value="">-- Sin objeto --</option>' + items.map(i => `<option value="${i[0]}">${escapeHtml(i[1])} x${i[2]}</option>`).join("");
   });
 }
 
@@ -2207,23 +2182,17 @@ document.addEventListener("click", (event) => {
     const item = character();
     if (!item) return;
     const itemId = document.querySelector("#tp-offer-item")?.value;
-    const requestName = document.querySelector("#tp-request-item")?.value.trim();
-    const requestItemIdRaw = document.querySelector("#tp-request-item-id")?.value || "";
+    const requestItemId = document.querySelector("#tp-request-item")?.value || "";
     const toId = document.querySelector("#tp-trade-to")?.value;
     if (!toId) return;
-    // The offered item is optional — a player can propose a trade using only coins.
+    // Both the offer and the request item are optional — a player can propose a trade
+    // using only coins on either side.
     const offeredItem = itemId ? item.inventory.find(i => i[0] === itemId) : null;
     if (itemId && !offeredItem) return;
     const target = state.characters.find(c => c.id === toId);
     if (!target) return;
-    // Resolve what's being requested against the TARGET's inventory (not our own) —
-    // prefer the id picked from the search dropdown, fall back to an exact name match.
-    let requestItemId = requestItemIdRaw && target.inventory.some(i => i[0] === requestItemIdRaw) ? requestItemIdRaw : null;
-    if (!requestItemId && requestName) {
-      const foundByName = target.inventory.find(i => i[1].toLowerCase() === requestName.toLowerCase());
-      if (foundByName) requestItemId = foundByName[0];
-    }
-    if (requestName && !requestItemId) { showToast(`"${requestName}" no esta en el inventario de ${target.name}.`); return; }
+    const requestedItem = requestItemId ? target.inventory.find(i => i[0] === requestItemId) : null;
+    if (requestItemId && !requestedItem) return;
     target.pendingTrades = target.pendingTrades || [];
     const offerPO = parseInt(document.querySelector("#tp-offer-po")?.value) || 0;
     const offerPP = parseInt(document.querySelector("#tp-offer-pp")?.value) || 0;
@@ -2234,11 +2203,11 @@ document.addEventListener("click", (event) => {
     if (!offeredItem && !offerPO && !offerPP && !offerPC) { showToast("Agrega algo para ofrecer."); return; }
     target.pendingTrades.push({
       id: Date.now(), type: "exchange",
-      offerItem: offeredItem ? offeredItem[1] : "", requestItem: requestName || "",
+      offerItem: offeredItem ? offeredItem[1] : "", requestItem: requestedItem ? requestedItem[1] : "",
       offerPO, offerPP, offerPC, requestPO, requestPP, requestPC,
       fromId: item.id, fromName: item.name,
       offeredItemId: offeredItem ? itemId : null,
-      requestItemId: requestItemId || null, ts: Date.now()
+      requestItemId: requestedItem ? requestItemId : null, ts: Date.now()
     });
     saveState(); showToast(`Intercambio propuesto a ${target.name}.`);
     return;
