@@ -1207,7 +1207,8 @@ const otraCampanaCharacters = [
     // Equipo inicial segun PHB 2024: Picaro (opcion A) + trasfondo Charlatan (opcion A).
     inventory: [
       ["espada-corta", "Espada corta", 1, "Equipo", "1d6 perforante. Ligera, sutil. Maestria: Molestar (ventaja en el siguiente ataque contra el mismo objetivo).", "main-hand", 2, 10],
-      ["daga", "Daga", 2, "Equipo", "1d4 perforante. Arrojadiza (alcance 6/18 m), ligera, sutil. Maestria: Mellar.", "off-hand", 1, 2],
+      ["daga", "Daga", 1, "Equipo", "1d4 perforante. Arrojadiza (alcance 6/18 m), ligera, sutil. Maestria: Mellar.", "off-hand", 1, 2],
+      ["daga-repuesto", "Daga (de repuesto)", 1, "Equipo", "1d4 perforante. Arrojadiza (alcance 6/18 m), ligera, sutil. Maestria: Mellar. Una segunda daga sin equipar, guardada como repuesto.", "off-hand", 1, 2],
       ["armadura-cuero", "Armadura de cuero", 1, "Equipo", "CA 11 + Des. Ligera.", "armor", 10, 10],
       ["arco-corto", "Arco corto", 1, "Equipo", "1d6 perforante. Municion (24/96 m), a dos manos.", "two-hands", 2, 25],
       ["aljaba", "Aljaba", 1, "Utilidad", "Contiene hasta 20 flechas.", "back", 1, 1],
@@ -1225,7 +1226,7 @@ const otraCampanaCharacters = [
       ["raciones", "Raciones (1 dia)", 5, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
       ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion (o 1 min si falla).", "other", 1, 0.5],
       ["odre", "Odre", 1, "Utilidad", "Capacidad: 4 litros.", "other", 5, 0.2],
-      ["kit-falsificacion", "Kit de falsificacion", 1, "Equipo", "Herramienta del trasfondo Charlatan. CD 15 para imitar la letra de otra persona (10 palabras o menos), CD 20 para duplicar un sello de cera.", "other", 5, 15],
+      ["kit-falsificacion", "Kit de falsificacion", 1, "Utilidad", "Herramienta del trasfondo Charlatan. CD 15 para imitar la letra de otra persona (10 palabras o menos), CD 20 para duplicar un sello de cera.", "other", 5, 15],
       ["ropas-disfraz", "Ropas de disfraz", 1, "Equipo", "Ropa variada para crear disfraces.", "other", 3, 1],
       ["ropa-calidad", "Ropa de calidad", 1, "Equipo", "Vestimenta elegante y refinada. Sirve para presentarte en circulos altos o hacerte pasar por alguien de una clase social mas alta.", "body", 6, 15],
     ],
@@ -1262,6 +1263,11 @@ function mergeLocalCampaignState(saved) {
     merged.currency = stored.currency || template.currency;
     merged.photos = stored.photos || [];
     merged.sessionLog = stored.sessionLog || [];
+    // Migracion puntual: antes la daga de repuesto se guardaba como qty 2 en el mismo id
+    // "daga" (marcando todo el stack como equipado, lo cual no tiene sentido). Si una
+    // partida vieja todavia trae eso, la recortamos a 1 ahora que el repuesto es su propio item.
+    const dagaEntry = merged.inventory.find((i) => i[0] === "daga");
+    if (dagaEntry && dagaEntry[2] > 1) dagaEntry[2] = 1;
     return merged;
   });
   return saved;
@@ -2083,8 +2089,9 @@ function renderItemCard(entry, equipped, showEquip) {
     weightDisplay ? `<span class="item-meta-chip">⚖ ${weightDisplay}</span>` : null,
     valueField > 0 ? `<span class="item-meta-chip item-meta-gold">◈ ${valueField} PO</span>` : null,
   ].filter(Boolean).join("");
+  const dragAttrs = !equipped ? ` draggable="true" data-drag-id="${id}"` : "";
   return `
-    <article class="inventory-item${equipped ? ' is-equipped' : ''}">
+    <article class="inventory-item${equipped ? ' is-equipped' : ' is-draggable'}"${dragAttrs}>
       <div>
         <h3>${escapeHtml(name)} <span class="quantity">${isRope ? quantity + ' ft' : 'x' + quantity}</span>${equipped ? ' <span class="equipped-badge">Equipado</span>' : ""}</h3>
         <p class="item-desc">${isEquip ? `<span class="item-slot-label">${escapeHtml(SLOT_LABELS[equipmentSlot(entry)])}</span> · ` : ""}${escapeHtml(descConverted)}</p>
@@ -2305,7 +2312,9 @@ function renderInventory() {
   // ── Tab: Equipo (equipado primero, luego sin equipar por slot) ──
   const equipoItems = item.inventory.filter(e => e[3] === "Equipo");
   const equippedItems4 = equipoItems.filter(e => item.equipped.includes(e[0])).sort((a,b) => slotRank(a)-slotRank(b));
-  const unequippedItems4 = equipoItems.filter(e => !item.equipped.includes(e[0])).sort((a,b) => slotRank(a)-slotRank(b));
+  // Sin ordenar por slot a proposito: el orden de este array (item.inventory) es el que
+  // el jugador puede reacomodar arrastrando las tarjetas (los equipados no se arrastran).
+  const unequippedItems4 = equipoItems.filter(e => !item.equipped.includes(e[0]));
   const equipoHTML = [
     equippedItems4.length ? `<section class="inventory-section"><h3 class="inventory-section-title">Equipado</h3>${equippedItems4.map(e=>renderItemCard(e,true,true)).join("")}</section>` : "",
     unequippedItems4.length ? `<section class="inventory-section"><h3 class="inventory-section-title">Sin equipar</h3>${unequippedItems4.map(e=>renderItemCard(e,false,true)).join("")}</section>` : "",
@@ -2366,6 +2375,53 @@ async function activateCharacter(id) {
   showView("character-view");
   document.querySelector("#open-add-item").classList.toggle("hidden", !hasDMPowers());
 }
+
+// ── Arrastrar y soltar para reordenar el inventario ──
+// Solo los objetos SIN equipar son arrastrables (ver renderItemCard: draggable solo si !equipped).
+// Reordena directamente el array item.inventory, que es la fuente de verdad del orden mostrado
+// para Equipo (sin equipar), Consumibles, Tesoros y Mochila.
+let draggedItemId = null;
+document.addEventListener("dragstart", (event) => {
+  const card = event.target.closest(".inventory-item[draggable='true']");
+  if (!card) return;
+  draggedItemId = card.dataset.dragId;
+  card.classList.add("dragging");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", draggedItemId);
+});
+document.addEventListener("dragend", () => {
+  document.querySelectorAll(".inventory-item.dragging").forEach((el) => el.classList.remove("dragging"));
+  document.querySelectorAll(".inventory-item.drag-over").forEach((el) => el.classList.remove("drag-over"));
+  draggedItemId = null;
+});
+document.addEventListener("dragover", (event) => {
+  if (!draggedItemId) return;
+  const card = event.target.closest(".inventory-item[draggable='true']");
+  if (!card || card.dataset.dragId === draggedItemId) return;
+  event.preventDefault();
+  card.classList.add("drag-over");
+});
+document.addEventListener("dragleave", (event) => {
+  const card = event.target.closest(".inventory-item[draggable='true']");
+  if (card) card.classList.remove("drag-over");
+});
+document.addEventListener("drop", (event) => {
+  const card = event.target.closest(".inventory-item[draggable='true']");
+  if (!card || !draggedItemId) return;
+  event.preventDefault();
+  card.classList.remove("drag-over");
+  const targetId = card.dataset.dragId;
+  if (targetId === draggedItemId) return;
+  const currentCharacter = character();
+  const inv = currentCharacter.inventory;
+  const fromIdx = inv.findIndex((entry) => entry[0] === draggedItemId);
+  if (fromIdx === -1) return;
+  const [moved] = inv.splice(fromIdx, 1);
+  const toIdx = inv.findIndex((entry) => entry[0] === targetId);
+  inv.splice(toIdx === -1 ? inv.length : toIdx, 0, moved);
+  saveState();
+  renderInventory();
+});
 
 document.addEventListener("click", (event) => {
   const characterButton = event.target.closest("[data-character]");

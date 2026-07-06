@@ -2014,3 +2014,18 @@ button[data-edit-item] { font-size: .82rem; }
   transition: transform .15s ease, border-color .15s ease, background .15s ease;
 }
 .photo-thumb:hover { transform: scale(1.03); }
+
+/* ── Arrastrar y soltar en el inventario (solo objetos sin equipar) ── */
+.inventory-item.is-draggable {
+  cursor: grab;
+}
+.inventory-item.is-draggable:active {
+  cursor: grabbing;
+}
+.inventory-item.dragging {
+  opacity: .45;
+}
+.inventory-item.drag-over {
+  border-color: var(--gold);
+  border-style: dashed;
+}
