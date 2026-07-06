@@ -1096,9 +1096,9 @@ const otraCampanaCharacters = [
     storyLong: [
       { title: "La casa que ardio en una generacion", text: "La Casa Prideseek no tenia siglos de linaje detras, ni tapices bordados con hazanas de tatarabuelos, ni un escudo pulido por generaciones de tradicion. Tenia algo mas reciente y, para las viejas familias del reino, mucho mas ofensivo: sangre ganada en el campo de batalla. El padre de Kai habia levantado el nombre Prideseek de la nada, a punta de victorias militares que ninguna casa antigua pudo igualar ni ignorar. Lo nombraron noble porque no tuvieron mas remedio. Nunca los aceptaron. Cuando las tropas enemigas rodearon las tierras Prideseek, ningun aliado noble movio un dedo. Kai, todavia joven, vio caer todo lo que su familia habia construido en una sola generacion, y lo vio caer solo." },
       { title: "Los ojos que no podia esconder", text: "Ademas de su familia, esa noche Kai perdio los lentes magicos que durante anos habian mantenido sus ojos de un color marron corriente. Sin ellos volvio el rojo: herencia de un antepasado lejano que, segun la leyenda familiar, habia pactado con algo demoniaco. La marca lo encontro justo cuando ya no tenia magia, familia ni nombre para protegerlo de lo que esos ojos provocaban en cualquiera que los viera." },
-      { title: "Mordai \"Silence\" Renner", text: "Un tiefling ex-espia lo encontro escondiendose en un callejon. Mordai no lo entreno por lastima, sino porque vio potencial: un noble caido, entrenado desde la cuna en liderazgo y presencia, con unos ojos que ya de por si eran una mascara perfecta si sabias usarlos bien. Los anos que siguieron fueron sigilo, engano, y aprender que la identidad no es fija: es una herramienta, tan afilada como cualquier daga." },
+      { title: "Mordai \"Silence\" Renner", text: "Un tiefling ex-espia lo encontro escondiendose en un callejon. Mordai no lo entreno por lastima, sino porque vio potencial: un noble caido, entrenado desde la cuna en liderazgo y presencia, con unos ojos que ya de por si eran una mascara perfecta si sabias usarlos bien. Mordai era mudo, secuela de su epoca como espia, y se comunicaba por senas: de el aprendio LOST el lenguaje de senas, mucho antes que cualquier tecnica de sigilo o engano. Los anos que siguieron fueron sigilo, engano, y aprender que la identidad no es fija: es una herramienta, tan afilada como cualquier daga." },
       { title: "Lo que se quebro", text: "En algun punto del entrenamiento, Kai llego a una conclusion fria que hoy lo define: si el mundo se destruye a si mismo con tanta facilidad, tal vez no merece ser salvado. Tal vez lo unico honesto que queda es dejarlo arder, y sobrevivir a los pedazos." },
-      { title: "Quien es Broken hoy", text: "Nadie lo llama Kai, ni siquiera el. \"Broken\" empezo como un apodo cualquiera y se convirtio en la unica identidad que todavia se sostiene en pie. No busca danar a nadie por placer, pero tampoco carga con culpa si otros sufren las consecuencias de sus propias decisiones. Viaja con este grupo por conveniencia (proteccion, recursos) y quizas, en el fondo, por la posibilidad de encontrar respuestas sobre la sangre que corre por sus venas." },
+      { title: "Quien es LOST hoy", text: "Nadie lo llama Kai, ni siquiera el. \"LOST\" empezo como un apodo cualquiera y se convirtio en la unica identidad que todavia se sostiene en pie. No busca danar a nadie por placer, pero tampoco carga con culpa si otros sufren las consecuencias de sus propias decisiones. Viaja con este grupo por conveniencia (proteccion, recursos) y quizas, en el fondo, por la posibilidad de encontrar respuestas sobre la sangre que corre por sus venas." },
     ],
     traits: [
       { group: "Humano", name: "Diestro", text: "Ganas competencia en una habilidad de tu eleccion. En LOST esto ya esta contado dentro de su lista de habilidades." },
@@ -1141,6 +1141,65 @@ const otraCampanaCharacters = [
     ],
     photos: [],
     sessionLog: [],
+    // Progresion 2024 de Picaro (nivel 1-15), con la subclase Asesino elegida en nivel 3.
+    // subclassAtLevel indica desde que nivel aplican los rasgos de subclase marcados como "subclass: true".
+    subclassName: "Asesino",
+    subclassFromLevel: 3,
+    classProgression: [
+      { level: 1, prof: 2, sneak: "1d6", features: [
+        { name: "Pericia", text: "Duplicas tu bono de competencia en 2 habilidades elegidas (LOST: Sigilo y Juego de Manos)." },
+        { name: "Ataque furtivo", text: "1d6 de dano extra, una vez por turno, en las condiciones ya vistas en Rasgos." },
+        { name: "Jerga de ladrones", text: "Conoces la jerga de ladrones y un idioma extra." },
+        { name: "Maestria con armas", text: "Puedes usar la maestria de 2 tipos de arma (LOST: espada corta y daga)." },
+      ]},
+      { level: 2, prof: 2, sneak: "1d6", features: [
+        { name: "Accion astuta", text: "Como accion adicional puedes Correr, Retirarte o Esconderte. Te vuelve mucho mas movil en combate." },
+      ]},
+      { level: 3, prof: 2, sneak: "2d6", subclass: true, features: [
+        { name: "Subclase: Asesino", text: "Eliges tu especializacion de Picaro. Desde aqui, cada nivel marcado con 'Asesino' abajo se suma automaticamente." },
+        { name: "Puntero certero", text: "Accion adicional: ventaja en tu proximo ataque si no te moviste este turno (tu velocidad baja a 0 el resto del turno)." },
+        { name: "Asesinar (Asesino)", text: "Ventaja en tiradas de iniciativa. En el primer asalto de cada combate tienes ventaja contra cualquiera que no haya actuado todavia, y si tu Ataque furtivo golpea ese asalto, sumas dano extra igual a tu nivel de Picaro." },
+        { name: "Herramientas de asesino (Asesino)", text: "Ganas un kit de disfraz y un kit de venenos, con competencia en ambos." },
+      ]},
+      { level: 4, prof: 2, sneak: "2d6", features: [
+        { name: "Mejora de caracteristica", text: "Subes 2 puntos de caracteristica (o los repartes en 2 caracteristicas), o tomas una dote. Se repite en 8, 10 y 12." },
+      ]},
+      { level: 5, prof: 3, sneak: "3d6", features: [
+        { name: "Golpe astuto", text: "Puedes sacrificar dados de Ataque furtivo para envenenar al objetivo (CD Constitucion), hacerlo caer (CD Destreza) o alejarte sin provocar ataque de oportunidad." },
+        { name: "Esquiva asombrosa", text: "Reaccion: reduces a la mitad el dano de un ataque que te acierte (que puedas ver)." },
+      ]},
+      { level: 6, prof: 3, sneak: "3d6", features: [
+        { name: "Pericia (otra vez)", text: "Duplicas el bono de competencia en 2 habilidades mas de tu eleccion." },
+      ]},
+      { level: 7, prof: 3, sneak: "4d6", features: [
+        { name: "Evasion", text: "En salvaciones de Destreza para mitad de dano: si salvas, no recibes nada; si fallas, solo la mitad." },
+        { name: "Talento fiable", text: "En pruebas de habilidad u herramienta donde tengas competencia, un resultado de 9 o menos en el d20 cuenta como 10." },
+      ]},
+      { level: 8, prof: 3, sneak: "4d6", features: [
+        { name: "Mejora de caracteristica", text: "Otra mejora de caracteristica o dote." },
+      ]},
+      { level: 9, prof: 4, sneak: "5d6", subclass: true, features: [
+        { name: "Pericia en infiltracion (Asesino)", text: "Mimica magistral: imitas el habla o la letra de alguien tras estudiarlo 1 hora. Punteria movil: Puntero certero ya no te deja a velocidad 0." },
+      ]},
+      { level: 10, prof: 4, sneak: "5d6", features: [
+        { name: "Mejora de caracteristica", text: "Otra mejora de caracteristica o dote." },
+      ]},
+      { level: 11, prof: 4, sneak: "6d6", features: [
+        { name: "Golpe astuto mejorado", text: "Puedes aplicar hasta 2 efectos de Golpe astuto a la vez en el mismo Ataque furtivo." },
+      ]},
+      { level: 12, prof: 4, sneak: "6d6", features: [
+        { name: "Mejora de caracteristica", text: "Otra mejora de caracteristica o dote." },
+      ]},
+      { level: 13, prof: 5, sneak: "7d6", subclass: true, features: [
+        { name: "Envenenar armas (Asesino)", text: "Cuando uses el efecto Veneno de tu Golpe astuto, el objetivo tambien recibe 2d6 de dano de veneno adicional que ignora resistencia." },
+      ]},
+      { level: 14, prof: 5, sneak: "7d6", features: [
+        { name: "Golpes traicioneros", text: "Nuevas opciones de Golpe astuto: Aturdir (limita sus acciones), Dejar inconsciente, o Cegar al objetivo." },
+      ]},
+      { level: 15, prof: 5, sneak: "8d6", features: [
+        { name: "Mente escurridiza", text: "Ganas competencia en las tiradas de salvacion de Sabiduria y Carisma." },
+      ]},
+    ],
     stats: { level: 1, hp: 8, maxHp: 8, ac: 14, initiative: 3, speed: "9 metros", proficiency: 2, passivePerception: 13 },
     attributes: { Fuerza: 8, Destreza: 17, Constitucion: 10, Inteligencia: 12, Sabiduria: 13, Carisma: 15 },
     attacks: ["Espada corta +5 - 1d6 + 3 perforante", "Daga +5 - 1d4 + 3 perforante"],
@@ -1177,7 +1236,7 @@ const otraCampanaCharacters = [
       "La Casa Prideseek se gano la nobleza en el campo de batalla, y las casas antiguas nunca se lo perdonaron.",
       "Perdio a su familia y los lentes magicos que ocultaban sus ojos la misma noche: sin ellos, su marca de pacto demoniaco quedo a la vista de todos.",
       "El ex-espia Mordai Renner lo encontro escondiendose y lo entreno en sigilo y engano durante anos.",
-      "Hoy responde solo a 'Broken'. Viaja con un grupo de aventureros por conveniencia, no por ideales.",
+      "Hoy responde solo a 'LOST'. Viaja con un grupo de aventureros por conveniencia, no por ideales.",
     ],
   },
 ];
@@ -1794,6 +1853,7 @@ function renderCharacter() {
     renderTrasfondo(item);
     renderRasgos(item);
     renderHabilidades(item);
+    renderClase(item);
     renderAcciones(item);
     renderFotos(item);
     renderBitacora(item);
@@ -1852,6 +1912,29 @@ function renderRasgos(item) {
 }
 
 function renderHabilidades(item) {
+  const stats = item.stats || {};
+  const vitals = [
+    ["Puntos de golpe", `${stats.hp ?? "-"} / ${stats.maxHp ?? "-"}`],
+    ["Clase de armadura", stats.ac ?? "-"],
+    ["Iniciativa", stats.initiative >= 0 ? `+${stats.initiative}` : stats.initiative ?? "-"],
+    ["Velocidad", stats.speed ?? "-"],
+    ["Bono de competencia", stats.proficiency >= 0 ? `+${stats.proficiency}` : stats.proficiency ?? "-"],
+    ["Percepcion pasiva", stats.passivePerception ?? "-"],
+  ];
+  const vitalsHTML = vitals.map(([label, value]) => `
+    <div class="save-chip">
+      <div class="save-name">${escapeHtml(label)}</div>
+      <div class="save-mod">${escapeHtml(String(value))}</div>
+    </div>`).join("");
+  const abilityMod = (score) => Math.floor((score - 10) / 2);
+  const attrsHTML = Object.entries(item.attributes || {}).map(([name, score]) => {
+    const mod = abilityMod(score);
+    return `
+    <div class="save-chip">
+      <div class="save-name">${escapeHtml(name)}</div>
+      <div class="save-mod">${score} (${mod >= 0 ? "+" : ""}${mod})</div>
+    </div>`;
+  }).join("");
   const saves = item.savingThrows || {};
   const saveHTML = Object.entries(saves).map(([name, mod]) => `
     <div class="save-chip">
@@ -1867,10 +1950,40 @@ function renderHabilidades(item) {
     </div>`).join("");
   document.querySelector("#habilidades-panel").innerHTML = `
     <div class="section-title-row"><div><p class="eyebrow">Tiradas y competencias</p><h2>Habilidades</h2></div></div>
+    <p class="trait-group-title">Datos vitales</p>
+    <div class="save-grid">${vitalsHTML || '<p class="helper-copy">Sin datos.</p>'}</div>
+    <p class="trait-group-title">Caracteristicas</p>
+    <div class="save-grid">${attrsHTML || '<p class="helper-copy">Sin datos.</p>'}</div>
     <p class="trait-group-title">Tiradas de salvacion</p>
     <div class="save-grid">${saveHTML || '<p class="helper-copy">Sin datos.</p>'}</div>
     <p class="trait-group-title">Habilidades</p>
     <div class="skill-grid">${skillsHTML || '<p class="helper-copy">Sin datos.</p>'}</div>
+  `;
+}
+
+function renderClase(item) {
+  const currentLevel = item.stats?.level || 1;
+  const subclassNote = item.subclassName
+    ? `<p class="helper-copy" style="margin-bottom:14px">Subclase elegida: <strong style="color:var(--gold)">${escapeHtml(item.subclassName)}</strong> (aplica desde el nivel ${item.subclassFromLevel}). Las filas marcadas con "Asesino" son rasgos de esa subclase.</p>`
+    : "";
+  const rows = (item.classProgression || []).map(lvl => {
+    const isCurrent = lvl.level === currentLevel;
+    const featuresHTML = (lvl.features || []).map(f => `<p><strong style="color:var(--text)">${escapeHtml(f.name)}:</strong> ${escapeHtml(f.text)}</p>`).join("");
+    return `
+    <div class="level-row${isCurrent ? ' is-current' : ''}">
+      <div class="level-badge">${lvl.level}</div>
+      <div class="level-body">
+        <div class="level-meta">Competencia +${lvl.prof} · Ataque furtivo ${lvl.sneak}${isCurrent ? ' · Nivel actual' : ''}</div>
+        <h4>${(lvl.features || []).map(f => escapeHtml(f.name)).join(" + ")}</h4>
+        ${featuresHTML}
+      </div>
+    </div>`;
+  }).join("");
+  document.querySelector("#clase-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">Picaro · progresion 1-15</p><h2>Clase</h2></div></div>
+    ${subclassNote}
+    ${rows || '<p class="helper-copy">Sin datos de progresion.</p>'}
+    <p class="helper-copy" style="margin-top:10px">La campana deberia llegar hasta nivel 15. Si sigue mas alla, avisame y agrego los niveles 16 en adelante (incluye la ultima dote de Asesino en nivel 17).</p>
   `;
 }
 
