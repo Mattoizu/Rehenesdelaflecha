@@ -1049,7 +1049,7 @@ const retiredItems = {
 // ══════════════════════════════════════════════════════════════════
 const ACTIVE_CAMPAIGN_KEY = "active-campaign-id";
 const LOCAL_CAMPAIGN_STORAGE_KEY = "otra-campana-jugador-v1";
-const LOCAL_CAMPAIGN_NAME = "Nueva Campana";
+const LOCAL_CAMPAIGN_NAME = "Tyranny of Dragons";
 let activeCampaignId = localStorage.getItem(ACTIVE_CAMPAIGN_KEY) || "main";
 
 const otraCampanaCharacters = [
@@ -1385,9 +1385,14 @@ function renderHome() {
   // own solo local one without reloading the page.
   const switcherEl = document.querySelector("#campaign-switcher");
   if (switcherEl) {
+    // The solo campaign is only selectable from the DM/admin account — other players
+    // sharing this link never see the tab at all.
+    const otherCampaignBtn = window._isDM
+      ? `<button class="campaign-btn${activeCampaignId === "local" ? " active" : ""}" data-campaign="local" type="button">${escapeHtml(LOCAL_CAMPAIGN_NAME)}</button>`
+      : "";
     switcherEl.innerHTML = `
       <button class="campaign-btn${activeCampaignId === "main" ? " active" : ""}" data-campaign="main" type="button">La Ciudadela Sombria</button>
-      <button class="campaign-btn${activeCampaignId === "local" ? " active" : ""}" data-campaign="local" type="button">${escapeHtml(LOCAL_CAMPAIGN_NAME)}</button>
+      ${otherCampaignBtn}
     `;
   }
   // Show DM panel button if logged in as DM — the DM role only exists in the main campaign.
@@ -2589,8 +2594,12 @@ onAuthStateChanged(auth, (user) => {
   if (authEl) authEl.style.display = "none";
   if (appEl) appEl.style.display = "";
   // The local solo campaign never touches Firestore — just render what's already saved locally.
+  // Re-render every time (not just once) so the campaign tab appears as soon as the DM login resolves.
   if (activeCampaignId !== "main") {
-    if (!window._localHomeRendered) { window._localHomeRendered = true; renderHome(); }
+    // Safety net: if this browser remembers being on the solo campaign but this session
+    // is not (or no longer) the DM account, bounce back to the shared main campaign.
+    if (!window._isDM) { switchCampaign("main"); return; }
+    renderHome();
     return;
   }
   if (!window._firestoreLoaded) {
@@ -2604,6 +2613,7 @@ onAuthStateChanged(auth, (user) => {
 // (this browser's localStorage only). Safe to call mid-session.
 function switchCampaign(campaignId) {
   if (campaignId === activeCampaignId) return;
+  if (campaignId !== "main" && !window._isDM) return; // only the DM/admin account can enter the solo campaign
   if (activeCampaignId === "main") {
     pauseSync();
     clearTimeout(saveTimeout); // cancel any pending Firestore write from the campaign we're leaving
