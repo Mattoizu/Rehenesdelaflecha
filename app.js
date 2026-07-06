@@ -340,7 +340,7 @@ const SLOT_BY_ITEM = {
   "herramientas-herrero": "other", "carta-gremio": "other",
 };
 
-const ITEM_DATABASE = [
+const ITEM_DATABASE_2014 = [
   // ══════════════════════════════════════════════════════════════════
   // LA CIUDADELA SOMBRIA — Tesoros oficiales (Cuentos del Portal Bostezante)
   // ══════════════════════════════════════════════════════════════════
@@ -770,6 +770,33 @@ const ITEM_DATABASE = [
   ['habitacion-decente', 'Habitacion propia (Old Boar Inn)', 'Consumible', 0, 1, 'Lo mejor que ofrece Garon: una habitacion con puerta, una cama y una vela. Nada lujoso, pero privado.', 'PHB'],
 ];
 
+// ══════════════════════════════════════════════════════════════════
+// EQUIPO 2024 — misma lista base (coste/peso/dano no cambiaron de edicion),
+// solo se le agrega la propiedad de Maestria de Arma a las armas mundanas.
+// Se deriva de ITEM_DATABASE_2014 para que ambas listas nunca queden desincronizadas.
+// ══════════════════════════════════════════════════════════════════
+const WEAPON_MASTERY_2024 = {
+  baston: "Derribar", daga: "Mellar", garrote: "Ralentizar", "garrote-grande": "Empujar",
+  "hacha-mano": "Molestar", hoz: "Mellar", jabalina: "Ralentizar", lanza: "Mermar",
+  "martillo-ligero": "Mellar", maza: "Mermar", "arco-corto": "Molestar", "ballesta-ligera": "Ralentizar",
+  dardo: "Molestar", honda: "Ralentizar", alabarda: "Escindir", cimitarra: "Mellar",
+  "espada-corta": "Molestar", "espada-larga": "Mermar", espadon: "Rozar", estoque: "Molestar",
+  flagelo: "Mermar", guja: "Rozar", "hacha-dos-manos": "Escindir", "hacha-guerra": "Derribar",
+  "lanza-caballeria": "Derribar", latigo: "Ralentizar", "lucero-alba": "Mermar", "martillo-guerra": "Empujar",
+  "maza-dos-manos": "Derribar", pica: "Empujar", "pico-guerra": "Mermar", tridente: "Derribar",
+  "arco-largo": "Ralentizar", "ballesta-mano": "Molestar", "ballesta-pesada": "Empujar", cerbatana: "Molestar",
+};
+const ITEM_DATABASE_2024 = ITEM_DATABASE_2014.map((entry) => {
+  const mastery = WEAPON_MASTERY_2024[entry[0]];
+  if (!mastery) return entry;
+  const patched = [...entry];
+  patched[5] = `${patched[5]} Maestria: ${mastery}.`;
+  return patched;
+});
+// ITEM_DATABASE always points at whichever edition the ACTIVE campaign uses.
+// Everywhere else in the file keeps reading/writing this one name unchanged.
+let ITEM_DATABASE = ITEM_DATABASE_2014;
+
 // Items that belong in the "Mochila" tab (Historia/Utilidad)
 const MOCHILA_CATEGORIES = ["Utilidad", "Historia"];
 
@@ -1051,6 +1078,7 @@ const ACTIVE_CAMPAIGN_KEY = "active-campaign-id";
 const LOCAL_CAMPAIGN_STORAGE_KEY = "otra-campana-jugador-v1";
 const LOCAL_CAMPAIGN_NAME = "Tyranny of Dragons";
 let activeCampaignId = localStorage.getItem(ACTIVE_CAMPAIGN_KEY) || "main";
+if (activeCampaignId !== "main") ITEM_DATABASE = ITEM_DATABASE_2024; // usa la base 2024 si arrancamos ya en esa campana
 
 const otraCampanaCharacters = [
   {
@@ -2620,6 +2648,7 @@ function switchCampaign(campaignId) {
   }
   activeCampaignId = campaignId;
   localStorage.setItem(ACTIVE_CAMPAIGN_KEY, campaignId);
+  ITEM_DATABASE = campaignId === "main" ? ITEM_DATABASE_2014 : ITEM_DATABASE_2024;
   activeCharacterId = null;
   document.querySelector("#trade-notification")?.remove();
   if (campaignId === "main") {
