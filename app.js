@@ -1849,9 +1849,7 @@ function renderCharacter() {
   // Ficha completa: solo los personajes con datos extendidos (por ahora, LOST) muestran las pestanas extra.
   const hasFullSheet = !!item.skills;
   document.querySelector("#sheet-tabs").classList.toggle("hidden", !hasFullSheet);
-  document.querySelector("#quick-stats").classList.toggle("hidden", !hasFullSheet);
   if (hasFullSheet) {
-    renderQuickStats(item);
     renderTrasfondo(item);
     renderRasgos(item);
     renderHabilidades(item);
@@ -1860,25 +1858,6 @@ function renderCharacter() {
     renderFotos(item);
     renderBitacora(item);
   }
-}
-
-// Barra fija con los datos que mas se consultan en plena partida, visible sin
-// importar en que pestana de la ficha completa estes parado.
-function renderQuickStats(item) {
-  const stats = item.stats || {};
-  const chips = [
-    ["PG", `${stats.hp ?? "-"}/${stats.maxHp ?? "-"}`],
-    ["CA", stats.ac ?? "-"],
-    ["Iniciativa", stats.initiative >= 0 ? `+${stats.initiative}` : stats.initiative],
-    ["Velocidad", stats.speed ?? "-"],
-    ["Nivel", stats.level ?? "-"],
-    ["Percepcion pasiva", stats.passivePerception ?? "-"],
-  ];
-  document.querySelector("#quick-stats").innerHTML = chips.map(([label, value]) => `
-    <div class="quick-stat">
-      <span class="quick-stat-value">${escapeHtml(String(value))}</span>
-      <span class="quick-stat-label">${escapeHtml(label)}</span>
-    </div>`).join("");
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2444,7 +2423,6 @@ document.addEventListener("click", (event) => {
       const featureNames = (lvlData.features || []).map(f => f.name).join(", ");
       addActivity(`Subio a nivel ${newLevel}: ${featureNames}.`);
       saveState();
-      renderQuickStats(currentCharacter);
       renderClase(currentCharacter);
       renderHabilidades(currentCharacter);
       showToast(`Nivel ${newLevel}: ${featureNames}`);

@@ -1979,3 +1979,38 @@ button[data-edit-item] { font-size: .82rem; }
   letter-spacing: .04em;
   margin-bottom: 3px;
 }
+
+/* ── Transiciones suaves entre pestanas y vistas ── */
+.sheet-panel {
+  animation: fichaFadeIn .18s ease;
+}
+.view {
+  animation: fichaFadeIn .22s ease;
+}
+@keyframes fichaFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sheet-tab {
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+}
+.sheet-tab:active { transform: scale(.96); }
+
+/* ── Retoque general: hover mas vivo en tarjetas nuevas ── */
+.trait-card, .combat-card, .level-row, .log-entry {
+  transition: border-color .15s ease, background .15s ease;
+}
+.trait-card:hover, .combat-card:hover, .level-row:hover, .log-entry:hover {
+  border-color: rgba(212, 165, 90, .35);
+  background: rgba(255,255,255,.045);
+}
+.save-chip, .skill-row {
+  transition: border-color .15s ease, transform .1s ease;
+}
+.save-chip:hover, .skill-row:hover {
+  border-color: rgba(212, 165, 90, .3);
+}
+.photo-thumb, .sheet-tab, .level-badge {
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.photo-thumb:hover { transform: scale(1.03); }
