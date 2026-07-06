@@ -1684,3 +1684,28 @@ button[data-edit-item] { font-size: .82rem; }
   background: linear-gradient(135deg, rgba(123, 87, 42, .14), rgba(39, 25, 24, .48));
 }
 
+
+/* ── Selector de campana (home) ────────────────────────────────────── */
+.campaign-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.campaign-btn {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--panel-soft);
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.campaign-btn:hover { border-color: var(--gold-dark); color: var(--gold); }
+.campaign-btn.active {
+  border-color: var(--gold-dark);
+  color: var(--gold);
+  background: rgba(123, 87, 42, .2);
+}

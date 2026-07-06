@@ -170,6 +170,7 @@ window._clientId = Math.random().toString(36).slice(2);
 window._isDM = false;
 
 async function saveState() {
+  if (activeCampaignId !== "main") { saveLocalCampaignState(); return; }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   localStorage.setItem(STORAGE_KEY + "-ts", String(Date.now()));
   // Never write to Firestore before we've confirmed we have the latest cloud data —
@@ -1042,12 +1043,63 @@ const retiredItems = {
   amber: ["po"],
 };
 
+// ══════════════════════════════════════════════════════════════════
+// SEGUNDA CAMPANA — jugador solo, guardado solo en este navegador
+// (sin Firestore, sin DM: activeCampaignId controla cual set de datos usa toda la app)
+// ══════════════════════════════════════════════════════════════════
+const ACTIVE_CAMPAIGN_KEY = "active-campaign-id";
+const LOCAL_CAMPAIGN_STORAGE_KEY = "otra-campana-jugador-v1";
+const LOCAL_CAMPAIGN_NAME = "Nueva Campana";
+let activeCampaignId = localStorage.getItem(ACTIVE_CAMPAIGN_KEY) || "main";
+
+const otraCampanaCharacters = [
+  {
+    id: "lost", name: "LOST", player: "Matto", initials: "LO", identity: "Picaro humano",
+    portrait: "https://nivel20.com/images/4519374/medium-1c4a0e2ca3f1b897359129bf4b2eaa364b96f65a.png",
+    appearance: "1,80 m de altura. Cabello oscuro, siempre despeinado. Ojos rojos, imposibles de disimular sin magia. Casi siempre lleva la parte baja del rostro cubierta con un panuelo o mascara oscura.",
+    story: "Nombre real Kai Prideseek, de una casa noble que ardio en una sola generacion cuando ninguna casa antigua acudio a defenderla. Sin su familia ni los lentes magicos que ocultaban sus ojos de pacto demoniaco, un ex-espia tiefling llamado Mordai Renner lo encontro y entreno en sigilo y engano. Hoy nadie lo llama Kai: viaja con un grupo de aventureros, no por heroismo, sino porque por ahora es lo que mas le conviene.",
+    condition: "Sin condiciones actuales.",
+    stats: { level: 1, hp: 8, maxHp: 8, ac: 13, initiative: 3, speed: "9 metros", proficiency: 2, passivePerception: 13 },
+    attributes: { Fuerza: 8, Destreza: 17, Constitucion: 10, Inteligencia: 12, Sabiduria: 13, Carisma: 15 },
+    attacks: ["Espada corta +5 - 1d6 + 3 perforante", "Daga +5 - 1d4 + 3 perforante"],
+    resources: ["Ataque furtivo - 1d6 dano adicional, una vez por turno", "Puntos de suerte - 2 (dote Afortunado)", "Inspiracion heroica - 1 uso tras descanso largo (rasgo humano)"],
+    inventory: [
+      ["espada-corta", "Espada corta", 1, "Equipo", "1d6 perforante. Ligera, sutil. Maestria: Molestar (ventaja en el siguiente ataque contra el mismo objetivo).", "main-hand", 2, 10],
+      ["daga", "Daga", 1, "Equipo", "1d4 perforante. Arrojadiza (alcance 6/18 m), ligera, sutil. Maestria: Mellar.", "off-hand", 1, 2],
+    ],
+    currency: { pc: 0, pp: 0, pe: 0, po: 0, ppt: 0 },
+    equipped: ["espada-corta", "daga"],
+    recommendations: [],
+    memories: [
+      "La Casa Prideseek se gano la nobleza en el campo de batalla, y las casas antiguas nunca se lo perdonaron.",
+      "Perdio a su familia y los lentes magicos que ocultaban sus ojos la misma noche: sin ellos, su marca de pacto demoniaco quedo a la vista de todos.",
+      "El ex-espia Mordai Renner lo encontro escondiendose y lo entreno en sigilo y engano durante anos.",
+      "Hoy responde solo a 'Broken'. Viaja con un grupo de aventureros por conveniencia, no por ideales.",
+    ],
+  },
+];
+
+function loadLocalCampaignState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOCAL_CAMPAIGN_STORAGE_KEY));
+    if (saved?.characters?.length) return saved;
+  } catch { /* fall through to a fresh template below */ }
+  return { characters: clone(otraCampanaCharacters), activity: {} };
+}
+function saveLocalCampaignState() {
+  localStorage.setItem(LOCAL_CAMPAIGN_STORAGE_KEY, JSON.stringify(state));
+}
+// True when the current session should have DM-level item/currency controls:
+// either an actual DM in the main campaign, or anyone at all in a solo local campaign.
+function hasDMPowers() { return window._isDM || activeCampaignId !== "main"; }
+
 let state = loadStateSync();
 let activeCharacterId = null;
 let toastTimeout;
 
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function loadStateSync() {
+  if (activeCampaignId !== "main") return loadLocalCampaignState();
   // Load from localStorage synchronously as initial state
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -1153,8 +1205,9 @@ function showToast(message) {
   toastTimeout = setTimeout(() => toast.classList.remove("show"), 2400);
 }
 function syncDMNav() {
-  // Shows the "Panel DM" nav button once the current session is authenticated as DM.
-  document.querySelectorAll(".dm-nav-btn").forEach(btn => btn.classList.toggle("hidden", !window._isDM));
+  // Shows the "Panel DM" nav button only in the main campaign, once authenticated as DM.
+  // The DM role does not exist in a solo local campaign, so it never appears there.
+  document.querySelectorAll(".dm-nav-btn").forEach(btn => btn.classList.toggle("hidden", activeCampaignId !== "main" || !window._isDM));
 }
 function showView(viewId) {
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === viewId));
@@ -1328,23 +1381,34 @@ function renderDMShopPanel() {
 }
 
 function renderHome() {
-  // Show DM panel button if logged in as DM
+  // Campaign switcher — lets you jump between the main (shared) campaign and your
+  // own solo local one without reloading the page.
+  const switcherEl = document.querySelector("#campaign-switcher");
+  if (switcherEl) {
+    switcherEl.innerHTML = `
+      <button class="campaign-btn${activeCampaignId === "main" ? " active" : ""}" data-campaign="main" type="button">La Ciudadela Sombria</button>
+      <button class="campaign-btn${activeCampaignId === "local" ? " active" : ""}" data-campaign="local" type="button">${escapeHtml(LOCAL_CAMPAIGN_NAME)}</button>
+    `;
+  }
+  // Show DM panel button if logged in as DM — the DM role only exists in the main campaign.
   const existingDMBtn = document.querySelector("#dm-home-btn");
   if (existingDMBtn) existingDMBtn.remove();
-  const dmBtn = document.createElement("button");
-  dmBtn.id = "dm-home-btn";
-  dmBtn.className = "small-button gold-button";
-  dmBtn.style.cssText = "position:fixed;bottom:80px;right:16px;z-index:20;padding:10px 18px;font-size:.8rem";
-  if (window._isDM) {
-    dmBtn.textContent = "Panel DM";
-    dmBtn.onclick = () => showView("dm-view");
-  } else {
-    dmBtn.textContent = "DM";
-    dmBtn.onclick = () => {
-      document.querySelector("#auth-screen").style.display = "";
-    };
+  if (activeCampaignId === "main") {
+    const dmBtn = document.createElement("button");
+    dmBtn.id = "dm-home-btn";
+    dmBtn.className = "small-button gold-button";
+    dmBtn.style.cssText = "position:fixed;bottom:80px;right:16px;z-index:20;padding:10px 18px;font-size:.8rem";
+    if (window._isDM) {
+      dmBtn.textContent = "Panel DM";
+      dmBtn.onclick = () => showView("dm-view");
+    } else {
+      dmBtn.textContent = "DM";
+      dmBtn.onclick = () => {
+        document.querySelector("#auth-screen").style.display = "";
+      };
+    }
+    document.body.appendChild(dmBtn);
   }
-  document.body.appendChild(dmBtn);
   syncDMNav();
   document.querySelector("#character-grid").innerHTML = state.characters.map((item) => {
     const firstName = escapeHtml(item.name.split(" ")[0]);
@@ -1369,7 +1433,7 @@ let _dmClicks = 0;
 let _dmClickTimer = null;
 document.addEventListener("click", (e) => {
   const heroCard = e.target.closest(".hero-card");
-  if (!heroCard) return;
+  if (!heroCard || activeCampaignId !== "main") return; // no DM role in a solo local campaign
   const isHomeView = document.querySelector("#home-view")?.classList.contains("active");
   if (!isHomeView) return;
   _dmClicks++;
@@ -1629,9 +1693,9 @@ function renderItemCard(entry, equipped, showEquip) {
       <div class="item-actions">
         ${primaryAction}
         ${isRope ? `<button class="small-button gold-button" data-rope-item="${id}">± pies</button>` : ''}
-        ${!isRope && window._isDM ? `<button class="small-button" data-add-one-item="${id}">+1</button>` : ''}
-        ${window._isDM ? `<button class="small-button" data-sell-item="${id}" data-sell-value="${valueField}" data-sell-qty="${quantity}">Vender</button>` : ''}
-        ${window._isDM ? `<button class="small-button" data-edit-item="${id}">✎</button>` : ''}
+        ${!isRope && hasDMPowers() ? `<button class="small-button" data-add-one-item="${id}">+1</button>` : ''}
+        ${hasDMPowers() ? `<button class="small-button" data-sell-item="${id}" data-sell-value="${valueField}" data-sell-qty="${quantity}">Vender</button>` : ''}
+        ${hasDMPowers() ? `<button class="small-button" data-edit-item="${id}">✎</button>` : ''}
         <button class="small-button danger-button" data-drop-item="${id}">Tirar</button>
       </div>
     </article>`;
@@ -1858,22 +1922,28 @@ function renderInventory() {
     ? `<div class="treasure-total">Valor total: <strong>${tesTotalValue} PO</strong></div>` + tesItems.map(e=>renderItemCard(e,false,false)).join("")
     : '<p class="helper-copy">Sin tesoros.</p>';
 
-  // Render with 4 tabs
+  // Comercio only makes sense when there is someone else in the campaign to trade with —
+  // a solo local campaign has just one character, so the tab is skipped entirely.
+  const hasOtherCharacters = state.characters.length > 1;
+  const comercioTabBtn = hasOtherCharacters ? '<button class="inv-tab" data-inv-tab="envios">Comercio</button>' : '';
+  const comercioPanel = hasOtherCharacters ? `<div class="inv-panel" id="inv-envios">${renderTradePanel(item)}</div>` : '';
+
+  // Render tabs
   document.querySelector("#inventory-list").innerHTML = `
     <div class="inv-tabs">
       <button class="inv-tab active" data-inv-tab="equipo">Equipo</button>
       <button class="inv-tab" data-inv-tab="consumibles">Consumibles</button>
       <button class="inv-tab" data-inv-tab="tesoros">Tesoros</button>
       <button class="inv-tab" data-inv-tab="mochila">Mochila</button>
-      <button class="inv-tab" data-inv-tab="envios">Comercio</button>
+      ${comercioTabBtn}
     </div>
     <div class="inv-panel active" id="inv-equipo">${equipoHTML}</div>
     <div class="inv-panel" id="inv-consumibles">${consumHTML}</div>
     <div class="inv-panel" id="inv-tesoros">${tesHTML}</div>
     <div class="inv-panel" id="inv-mochila">${mochilaSections || '<p class="helper-copy">La mochila esta vacia.</p>'}</div>
-    <div class="inv-panel" id="inv-envios">${renderTradePanel(item)}</div>
+    ${comercioPanel}
 `;
-  wireTradePanelEvents(item);
+  if (hasOtherCharacters) wireTradePanelEvents(item);
 
   // Restore active tab
   setActiveTab(activeTab);
@@ -1892,7 +1962,7 @@ async function activateCharacter(id) {
   activeCharacterId = id;
   renderCharacter();
   showView("character-view");
-  document.querySelector("#open-add-item").classList.toggle("hidden", !window._isDM);
+  document.querySelector("#open-add-item").classList.toggle("hidden", !hasDMPowers());
 }
 
 document.addEventListener("click", (event) => {
@@ -1907,6 +1977,8 @@ document.addEventListener("click", (event) => {
     showView("character-view");
     document.querySelector("#open-add-item").classList.remove("hidden");
   }
+  const campaignBtn = event.target.closest("[data-campaign]");
+  if (campaignBtn) switchCampaign(campaignBtn.dataset.campaign);
   const goButton = event.target.closest("[data-go]");
   if (goButton) showView(goButton.dataset.go);
   const tab = event.target.closest("[data-tab]");
@@ -1971,7 +2043,7 @@ document.addEventListener("click", (event) => {
   }
   // Open currency dialog — only for DM
   const openCurrency = event.target.closest("[data-open-currency]");
-  if (openCurrency && window._isDM) {
+  if (openCurrency && hasDMPowers()) {
     const key = openCurrency.dataset.openCurrency;
     const labelParts = CURRENCY_LABELS[key].split("|");
     const current = character()?.currency[key] || 0;
@@ -2083,7 +2155,7 @@ document.addEventListener("click", (event) => {
 
   // DM sell button
   const sellBtn = event.target.closest("[data-sell-item]");
-  if (sellBtn && window._isDM) {
+  if (sellBtn && hasDMPowers()) {
     const itemId = sellBtn.dataset.sellItem;
     const itemValue = parseFloat(sellBtn.dataset.sellValue) || 0;
     const suggested = Math.floor(itemValue / 2);
@@ -2516,12 +2588,43 @@ onAuthStateChanged(auth, (user) => {
   const appEl = document.querySelector("#app-screen");
   if (authEl) authEl.style.display = "none";
   if (appEl) appEl.style.display = "";
+  // The local solo campaign never touches Firestore — just render what's already saved locally.
+  if (activeCampaignId !== "main") {
+    if (!window._localHomeRendered) { window._localHomeRendered = true; renderHome(); }
+    return;
+  }
   if (!window._firestoreLoaded) {
     window._firestoreLoaded = false;
     renderHome();
     initFirestoreSync();
   }
 });
+
+// Switches between the shared main campaign (Firestore) and a solo local campaign
+// (this browser's localStorage only). Safe to call mid-session.
+function switchCampaign(campaignId) {
+  if (campaignId === activeCampaignId) return;
+  if (activeCampaignId === "main") {
+    pauseSync();
+    clearTimeout(saveTimeout); // cancel any pending Firestore write from the campaign we're leaving
+  }
+  activeCampaignId = campaignId;
+  localStorage.setItem(ACTIVE_CAMPAIGN_KEY, campaignId);
+  activeCharacterId = null;
+  document.querySelector("#trade-notification")?.remove();
+  if (campaignId === "main") {
+    state = loadStateSync();
+    if (!window._firestoreLoaded) {
+      initFirestoreSync();
+    } else {
+      resumeSync();
+    }
+  } else {
+    state = loadLocalCampaignState();
+  }
+  showView("home-view");
+  renderHome();
+}
 
 // Show app immediately for all users, login only optional for DM
 const authEl = document.querySelector("#auth-screen");
