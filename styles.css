@@ -1563,35 +1563,124 @@ button[data-edit-item] { font-size: .82rem; }
 .dm-summary-meta { color: var(--gold); font-size: .72rem; font-weight: 700; }
 .dm-summary-activity { color: var(--muted); font-size: .7rem; }
 
-/* ── Fix layout mobile ───────────────────────────────────────────── */
-@media (max-width: 600px) {
-  /* Fix section title row getting clipped */
-  .section-title-row {
-    padding: 12px 12px 0;
-    overflow: visible;
-  }
-  .section-title-row h2 {
-    font-size: 1.4rem;
-  }
-  /* Fix inventory tabs overflow */
-  .inv-tabs {
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .inv-tabs::-webkit-scrollbar { display: none; }
-  .inv-tab {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 10px 12px;
-    font-size: .65rem;
-  }
-  /* Fix panel card not overflowing screen */
-  .panel-card {
-    margin: 0;
-    border-radius: 10px;
-    overflow: hidden;
-  }
-  /* Add bottom padding so content isn't hidden behind nav */
-  main { padding-bottom: 90px; }
+/* ══════════════════════════════════════════════════════════════════
+   Estilos agregados — comercio, panel DM, tabla de monedas
+   (elementos que ya generaba app.js pero no tenian CSS)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Notificacion de oferta pendiente ─────────────────────────────── */
+.trade-notification {
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid var(--gold-dark);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(123, 87, 42, .2), rgba(39, 25, 24, .7));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
 }
+.trade-notif-title {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--gold);
+  font-family: Georgia, serif;
+  font-size: 1rem;
+}
+.trade-offer {
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(16, 11, 11, .4);
+}
+.trade-offer + .trade-offer { margin-top: 8px; }
+.trade-offer > span {
+  display: block;
+  color: var(--text);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+
+/* ── Panel de comercio del jugador (pestaña Comercio) ─────────────── */
+.trade-panel-section {
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(39, 25, 24, .5);
+}
+.trade-panel-title {
+  margin-bottom: 4px;
+  color: #f1d294;
+  font-size: 1rem;
+}
+
+/* ── Secciones del panel DM (vender, transferir, tiendas) ─────────── */
+.dm-trade-section {
+  padding: 13px;
+  border: 1px solid var(--gold-dark);
+  border-radius: 13px;
+  background: rgba(123, 87, 42, .08);
+}
+.dm-trade-section + .dm-trade-section { margin-top: 12px; }
+.dm-trade-section h3 { font-size: 1rem; }
+
+/* ── Resultados de busqueda en paneles DM (venta / transferencia) ─── */
+.search-result-btn {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid rgba(75, 48, 41, .4);
+  background: #1e1208;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background .12s;
+}
+.search-result-btn:last-child { border-bottom: none; }
+.search-result-btn:hover { background: rgba(123, 87, 42, .18); }
+.search-result-btn strong {
+  display: block;
+  color: #f1d294;
+  font-size: .9rem;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.search-result-btn span {
+  display: block;
+  color: var(--gold);
+  font-size: .67rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+/* ── Tabla de conversion de monedas ────────────────────────────────── */
+.coin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.coin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .74rem;
+}
+.coin-table th, .coin-table td {
+  padding: 6px 9px;
+  text-align: center;
+  border-bottom: 1px solid rgba(75, 48, 41, .35);
+  color: var(--muted);
+}
+.coin-table th {
+  color: var(--gold);
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  background: rgba(123, 87, 42, .12);
+}
+.coin-table td:first-child, .coin-table th:first-child { text-align: left; }
+.coin-table tr:last-child td { border-bottom: none; }
+
+/* ── Resaltado de items equipados ─────────────────────────────────── */
+.inventory-item.is-equipped {
+  border-color: var(--gold-dark);
+  background: linear-gradient(135deg, rgba(123, 87, 42, .14), rgba(39, 25, 24, .48));
+}
+

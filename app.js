@@ -314,7 +314,6 @@ function mergeRemoteState(saved) {
         !(stored.rejectedTradeIds || []).includes(t.id)
       ),
       rejectedTradeIds: stored.rejectedTradeIds ?? [],
-      linkedEmail: stored.linkedEmail ?? null,
     };
   });
   return { characters, activity: saved.activity || {} };
@@ -843,7 +842,7 @@ const WEIGHT_BY_ITEM = {
 
 const initialCharacters = [
   {
-    id: "arthas", name: "Arthas Menethil", player: "Checo", initials: "AM", identity: "Paladin humano variante", background: "Soldado",
+    id: "arthas", name: "Arthas Menethil", player: "Checo", initials: "AM", identity: "Paladin humano variante",
     portrait: "portrait-arthas.jpg",
     appearance: "Humano alto y de porte noble. Cabello blanco ondulado, lentes finos, armadura oscura ornamentada y capa violeta. Su espada ancestral emite energia purpura.",
     story: "Caballero de una orden paladina. Sobrevivio a unas ruinas profundas al tomar una espada ancestral vinculada con una entidad silenciosa.",
@@ -881,7 +880,7 @@ const initialCharacters = [
     memories: ["Naciste en una casa noble menor y creciste bajo ideales estrictos de disciplina, honor y devocion.", "A los diecisiete anos juraste proteger al reino de horrores antiguos ocultos bajo fortalezas y ciudades enterradas.", "En una expedicion, tus companeros perdieron la razon y moriste casi por completo rodeado de criaturas. La espada del altar te pregunto si deseabas vivir.", "Regresaste como el unico sobreviviente. Tus juramentos siguen intactos, pero el vinculo con la entidad dentro del arma se alimenta con cada batalla.", "Calcryx te derribo con su aliento helado antes de que el grupo lograra llevarla viva ante Yusdrayl.", "Un critico bien puesto ayudo a bajar al sacerdote dragon fallido, aunque la criatura siguio levantandose hasta arder."],
   },
   {
-    id: "miguel-angel", name: "Miguel Angel", player: "Koko", initials: "MA", identity: "Clerigo de la Guerra, enano", background: "Soldado",
+    id: "miguel-angel", name: "Miguel Angel", player: "Koko", initials: "MA", identity: "Clerigo de la Guerra, enano",
     portrait: "portrait-miguel-angel.jpg",
     appearance: "Enano robusto de barba negra, lentes y sombrero marron. Lleva armadura pesada grabada, escudo y un martillo que brilla con luz dorada.",
     story: "Busca justicia contra una iglesia corrupta. Porta su martillo predilecto, un collar heredado de su padre y un sombrero que le quedaba demasiado bien como para abandonarlo.",
@@ -921,7 +920,7 @@ const initialCharacters = [
     memories: ["El sacerdote que te crio fue asesinado y la iglesia corrupta utilizo el crimen para culparte.", "Descubriste que esa misma institucion contrato a tu padre para un trabajo sucio y fue responsable de su muerte.", "Bajo tu barba llevas un collar, el ultimo recuerdo de tu padre. Tu escudo porta el simbolo de tu deidad como una promesa de justicia.", "Tu sombrero no es un misterio profundo: lo encontraste, se veia genial y te lo quedaste.", "Tu martillo personal se llama Jesucristo.", "Tu critico dejo aturdida a Calcryx, aunque su aliento helado te mando a 0 PG poco despues.", "Resolviste rapidamente el acertijo de la puerta dragon con la respuesta: las estrellas.", "Caiste en el pozo con espinas al seguir las huellas por el camino normal."],
   },
   {
-    id: "nilux", name: "Nilux", player: "Vasito", initials: "NI", identity: "Explorador elfo de los bosques", background: "Huerfano",
+    id: "nilux", name: "Nilux", player: "Vasito", initials: "NI", identity: "Explorador elfo de los bosques",
     portrait: "portrait-nilux.jpg",
     appearance: "Elfo de los bosques delgado, de cabello oscuro y expresion concentrada. Usa cuero oscuro, capa verde, arco largo y el Carcaj de Vaelor.",
     story: "Arquero criado entre los Edena Ruh, una troupe errante. Porta el Carcaj de Vaelor y busca escribir su propia historia.",
@@ -961,7 +960,7 @@ const initialCharacters = [
     memories: ["Creciste entre los Edena Ruh: musicos, actores y comerciantes ambulantes que recorrian el continente de feria en feria.", "Vaelor, viejo arquero y jefe de escoltas, te enseno a disparar para sobrevivir: escuchar el bosque, moverte y no perseguir sombras.", "Vaelor te entrego su viejo carcaj de cuero oscuro. Cada corte y remiendo recuerda una noche en que alguien regreso vivo.", "Los Edena Ruh te regalaron un libro de historias con palabras de aliento en su ultima pagina cuando partiste a crear tu propia aventura.", "Tu percepcion te vuelve especialmente valioso frente a trampas.", "Encendiste el orbe musical de la sala 7 y quedaste encantado varias veces hasta que el grupo logro destruirlo.", "Terminas la sesion con agotamiento nivel 1 por el vaiven de carreras causado por el encanto."],
   },
   {
-    id: "galahad", name: "Galahad", player: "Rodrigo", initials: "GA", identity: "Guerrero humano", background: "Forastero",
+    id: "galahad", name: "Galahad", player: "Rodrigo", initials: "GA", identity: "Guerrero humano",
     portrait: "portrait-galahad.jpg",
     appearance: "Guerrero humano atletico de cabello negro largo y armadura oscura. Lleva capa roja desgastada, espada de dos manos y marcas encendidas de Belfegor en el brazo.",
     story: "Busca rescatar a su hermana Angel, raptada por el senor demonio Belfegor para drenar su energia.",
@@ -995,7 +994,7 @@ const initialCharacters = [
     memories: ["Tras anos de entrenamiento emprendiste la busqueda de tu hermana Angel.", "Belfegor la rapto para drenar su energia, acumular poder y perseguir el dominio absoluto.", "Sabes que el rey enviara asesinos para detenerte. Piensas abrirte paso con fuerza fisica y espada hasta alcanzar tu objetivo.", "La sangre de Belfegor dejo una cicatriz quemada en tu cuerpo que altera brevemente tu movimiento o salto.", "Dejaste inconsciente a Calcryx con el pomo de tu espada, evitando matarla y permitiendo cumplir el trato con Yusdrayl.", "Tuviste la idea de quemar al sacerdote dragon fallido, lo que finalmente impidio que volviera a levantarse.", "Terminas la sesion con agotamiento nivel 1 por el orbe musical."],
   },
   {
-    id: "amber", name: "Amber", player: "Cris", initials: "AB", identity: "Guerrera alta elfa", background: "Artesana gremial",
+    id: "amber", name: "Amber", player: "Cris", initials: "AB", identity: "Guerrera alta elfa",
     portrait: "portrait-amber.jpg",
     appearance: "Alta elfa pelirroja con una trenza larga, armadura de cuero reforzada y capa azul. Porta la alabarda Tajo; Skully flota cerca envuelta en fuego purpura.",
     story: "Alta elfa criada por enanos, herrera, bebedora de taberna y luchadora alegre. Porta la alabarda Tajo y una calavera reanimada.",
@@ -1105,21 +1104,15 @@ function normalizeEquipped(equipped, inventory = []) {
   return [...new Set(normalized)];
 }
 function fixStoredSlots(inventory) {
-  // Fix any items with wrong slots saved in Firestore, and sync description from database
-  // (so updates to item descriptions in the database always reach already-owned items)
+  // Fix any items with wrong slots saved in Firestore
   return inventory.map(item => {
     const officialSlot = SLOT_BY_ITEM[item[0]];
-    const dbItem = ITEM_DATABASE.find(([id]) => id === item[0]);
-    let fixed = item;
     if (officialSlot && item[5] && item[5] !== officialSlot) {
-      fixed = [...fixed];
+      const fixed = [...item];
       fixed[5] = officialSlot;
+      return fixed;
     }
-    if (dbItem && dbItem[5] && item[4] !== dbItem[5]) {
-      fixed = [...fixed];
-      fixed[4] = dbItem[5];
-    }
-    return fixed;
+    return item;
   });
 }
 
@@ -1159,11 +1152,16 @@ function showToast(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => toast.classList.remove("show"), 2400);
 }
+function syncDMNav() {
+  // Shows the "Panel DM" nav button once the current session is authenticated as DM.
+  document.querySelectorAll(".dm-nav-btn").forEach(btn => btn.classList.toggle("hidden", !window._isDM));
+}
 function showView(viewId) {
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === viewId));
   const isHome = viewId === "home-view";
   const isCharView = viewId === "character-view";
   document.querySelector("#back-button").classList.toggle("hidden", isHome);
+  syncDMNav();
   // Highlight active topbar nav btn
   document.querySelectorAll(".topbar-nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.go === viewId);
@@ -1340,16 +1338,14 @@ function renderHome() {
   if (window._isDM) {
     dmBtn.textContent = "Panel DM";
     dmBtn.onclick = () => showView("dm-view");
-    document.body.appendChild(dmBtn);
-  } else if (!window._loggedInEmail) {
-    // Only show "Cuenta" button if not logged in
-    dmBtn.textContent = "Cuenta";
+  } else {
+    dmBtn.textContent = "DM";
     dmBtn.onclick = () => {
       document.querySelector("#auth-screen").style.display = "";
     };
-    document.body.appendChild(dmBtn);
   }
-  // If logged in as player, no button shown
+  document.body.appendChild(dmBtn);
+  syncDMNav();
   document.querySelector("#character-grid").innerHTML = state.characters.map((item) => {
     const firstName = escapeHtml(item.name.split(" ")[0]);
     const weight = carriedWeight(item);
@@ -1568,33 +1564,6 @@ function renderDMPanel() {
       <span>${escapeHtml(ch.name)}</span>
     </button>`).join("");
 
-  // Account linking section
-  const linkEl = document.querySelector("#dm-link-panel");
-  if (linkEl) {
-    linkEl.innerHTML = state.characters.map(ch => `
-      <div class="dm-summary-row">
-        <img src="${escapeHtml(ch.portrait)}" alt="" />
-        <div class="dm-summary-info" style="flex-direction:row;align-items:center;gap:8px">
-          <strong style="min-width:80px">${escapeHtml(ch.name)}</strong>
-          <input type="email" class="dm-link-input" data-link-char="${ch.id}" placeholder="email del jugador..." value="${escapeHtml(ch.linkedEmail || '')}" style="flex:1;font-size:.78rem;padding:6px 8px" />
-          <button class="small-button gold-button" data-save-link="${ch.id}" style="padding:6px 10px;font-size:.7rem">Vincular</button>
-        </div>
-      </div>`).join("");
-
-    linkEl.querySelectorAll("[data-save-link]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const chId = btn.dataset.saveLink;
-        const input = linkEl.querySelector(`[data-link-char="${chId}"]`);
-        const email = input.value.trim().toLowerCase();
-        const ch = state.characters.find(c => c.id === chId);
-        if (!ch) return;
-        ch.linkedEmail = email || null;
-        saveState();
-        showToast(email ? `${ch.name} vinculado a ${email}` : `Vinculación de ${ch.name} eliminada`);
-      });
-    });
-  }
-
   // Group summary table
   const summaryEl = document.querySelector("#dm-group-summary");
   if (summaryEl) {
@@ -1623,7 +1592,7 @@ function renderCharacter() {
     <div>
       <p class="eyebrow">Personaje de ${escapeHtml(item.player)}</p>
       <h1>${escapeHtml(item.name)}</h1>
-      <p>${escapeHtml(item.identity)}${item.background ? ' · ' + escapeHtml(item.background) : ''}</p>
+      <p>${escapeHtml(item.identity)}</p>
     </div>`;
   renderInventory();
   renderPendingTrades();
@@ -2160,9 +2129,10 @@ document.addEventListener("click", (event) => {
     const itemId = document.querySelector("#tp-offer-item")?.value;
     const requestName = document.querySelector("#tp-request-item")?.value.trim();
     const toId = document.querySelector("#tp-trade-to")?.value;
-    if (!itemId || !toId) return;
-    const offeredItem = item.inventory.find(i => i[0] === itemId);
-    if (!offeredItem) return;
+    if (!toId) return;
+    // The offered item is optional — a player can propose a trade using only coins.
+    const offeredItem = itemId ? item.inventory.find(i => i[0] === itemId) : null;
+    if (itemId && !offeredItem) return;
     const target = state.characters.find(c => c.id === toId);
     if (!target) return;
     target.pendingTrades = target.pendingTrades || [];
@@ -2172,13 +2142,13 @@ document.addEventListener("click", (event) => {
     const requestPO = parseInt(document.querySelector("#tp-request-po")?.value) || 0;
     const requestPP = parseInt(document.querySelector("#tp-request-pp")?.value) || 0;
     const requestPC = parseInt(document.querySelector("#tp-request-pc")?.value) || 0;
-    if (!itemId && !offerPO && !offerPP && !offerPC) { showToast("Agrega algo para ofrecer."); return; }
+    if (!offeredItem && !offerPO && !offerPP && !offerPC) { showToast("Agrega algo para ofrecer."); return; }
     target.pendingTrades.push({
       id: Date.now(), type: "exchange",
       offerItem: offeredItem ? offeredItem[1] : "", requestItem: requestName || "",
       offerPO, offerPP, offerPC, requestPO, requestPP, requestPC,
       fromId: item.id, fromName: item.name,
-      offeredItemId: itemId || null, ts: Date.now()
+      offeredItemId: offeredItem ? itemId : null, ts: Date.now()
     });
     saveState(); showToast(`Intercambio propuesto a ${target.name}.`);
     return;
@@ -2428,16 +2398,6 @@ document.querySelector("#shop-dialog-close").addEventListener("click", () => {
   document.querySelector("#shop-dialog").close();
 });
 
-document.querySelector("#link-dialog-close").addEventListener("click", () => {
-  document.querySelector("#link-dialog").close();
-});
-document.addEventListener("click", (e) => {
-  if (e.target.id === "open-link-dialog-btn") {
-    document.querySelector("#link-dialog").showModal();
-    renderDMPanel();
-  }
-});
-
 
 
 // Drop dialog handlers
@@ -2497,31 +2457,12 @@ onAuthStateChanged(auth, (user) => {
   const appEl = document.querySelector("#app-screen");
   if (authEl) authEl.style.display = "none";
   if (appEl) appEl.style.display = "";
-  window._loggedInEmail = user ? user.email : null;
   if (!window._firestoreLoaded) {
     window._firestoreLoaded = false;
     renderHome();
     initFirestoreSync();
-  } else if (user && !window._isDM) {
-    // Already loaded and a player just logged in - go straight to their character
-    goToLinkedCharacterIfAny();
   }
 });
-
-function goToLinkedCharacterIfAny() {
-  if (!window._loggedInEmail || window._isDM) return;
-  const linked = state.characters.find(c => c.linkedEmail?.toLowerCase() === window._loggedInEmail.toLowerCase());
-  if (linked) {
-    activeCharacterId = linked.id;
-    renderCharacter();
-    showView("character-view");
-    // Force-close auth screen and dialog in case it's still showing
-    const authEl = document.querySelector("#auth-screen");
-    if (authEl) authEl.style.display = "none";
-    const dlg = document.querySelector("#pin-dialog");
-    if (dlg?.open) dlg.close();
-  }
-}
 
 // Show app immediately for all users, login only optional for DM
 const authEl = document.querySelector("#auth-screen");
@@ -2546,7 +2487,6 @@ async function initFirestoreSync(retries = 3) {
     window._lastAppliedTs = data.updatedAt || Date.now();
     window._firestoreLoaded = true;
     renderHome();
-    goToLinkedCharacterIfAny();
     if (activeCharacterId) renderCharacter();
   } else if (retries > 0) {
     // Retry shortly in case of transient network issue — never fall back silently to stale localStorage
