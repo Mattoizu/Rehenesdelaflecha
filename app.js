@@ -1849,7 +1849,9 @@ function renderCharacter() {
   // Ficha completa: solo los personajes con datos extendidos (por ahora, LOST) muestran las pestanas extra.
   const hasFullSheet = !!item.skills;
   document.querySelector("#sheet-tabs").classList.toggle("hidden", !hasFullSheet);
+  document.querySelector("#quick-stats").classList.toggle("hidden", !hasFullSheet);
   if (hasFullSheet) {
+    renderQuickStats(item);
     renderTrasfondo(item);
     renderRasgos(item);
     renderHabilidades(item);
@@ -1858,6 +1860,25 @@ function renderCharacter() {
     renderFotos(item);
     renderBitacora(item);
   }
+}
+
+// Barra fija con los datos que mas se consultan en plena partida, visible sin
+// importar en que pestana de la ficha completa estes parado.
+function renderQuickStats(item) {
+  const stats = item.stats || {};
+  const chips = [
+    ["PG", `${stats.hp ?? "-"}/${stats.maxHp ?? "-"}`],
+    ["CA", stats.ac ?? "-"],
+    ["Iniciativa", stats.initiative >= 0 ? `+${stats.initiative}` : stats.initiative],
+    ["Velocidad", stats.speed ?? "-"],
+    ["Nivel", stats.level ?? "-"],
+    ["Percepcion pasiva", stats.passivePerception ?? "-"],
+  ];
+  document.querySelector("#quick-stats").innerHTML = chips.map(([label, value]) => `
+    <div class="quick-stat">
+      <span class="quick-stat-value">${escapeHtml(String(value))}</span>
+      <span class="quick-stat-label">${escapeHtml(label)}</span>
+    </div>`).join("");
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -1979,8 +2000,16 @@ function renderClase(item) {
       </div>
     </div>`;
   }).join("");
+  const nextLevel = currentLevel + 1;
+  const canLevelUp = (item.classProgression || []).some(l => l.level === nextLevel);
+  const levelUpBtn = canLevelUp
+    ? `<button class="small-button gold-button" id="level-up-btn" data-level-up="${nextLevel}" type="button">Subir a nivel ${nextLevel}</button>`
+    : `<span class="helper-copy">Nivel maximo cargado (${currentLevel}).</span>`;
   document.querySelector("#clase-panel").innerHTML = `
-    <div class="section-title-row"><div><p class="eyebrow">Picaro · progresion 1-15</p><h2>Clase</h2></div></div>
+    <div class="section-title-row">
+      <div><p class="eyebrow">Picaro · progresion 1-15</p><h2>Clase</h2></div>
+      ${levelUpBtn}
+    </div>
     ${subclassNote}
     ${rows || '<p class="helper-copy">Sin datos de progresion.</p>'}
     <p class="helper-copy" style="margin-top:10px">La campana deberia llegar hasta nivel 15. Si sigue mas alla, avisame y agrego los niveles 16 en adelante (incluye la ultima dote de Asesino en nivel 17).</p>
@@ -2403,6 +2432,23 @@ document.addEventListener("click", (event) => {
     const currentCharacter = character();
     currentCharacter.sessionLog.splice(Number(removeLog.dataset.removeLog), 1);
     saveState(); renderBitacora(currentCharacter);
+  }
+  const levelUpBtn = event.target.closest("[data-level-up]");
+  if (levelUpBtn) {
+    const currentCharacter = character();
+    const newLevel = Number(levelUpBtn.dataset.levelUp);
+    const lvlData = (currentCharacter.classProgression || []).find(l => l.level === newLevel);
+    if (lvlData) {
+      currentCharacter.stats.level = newLevel;
+      currentCharacter.stats.proficiency = lvlData.prof;
+      const featureNames = (lvlData.features || []).map(f => f.name).join(", ");
+      addActivity(`Subio a nivel ${newLevel}: ${featureNames}.`);
+      saveState();
+      renderQuickStats(currentCharacter);
+      renderClase(currentCharacter);
+      renderHabilidades(currentCharacter);
+      showToast(`Nivel ${newLevel}: ${featureNames}`);
+    }
   }
   const useButton = event.target.closest("[data-use-item]");
   if (useButton) {
