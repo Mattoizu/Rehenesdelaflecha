@@ -1087,6 +1087,60 @@ const otraCampanaCharacters = [
     appearance: "1,80 m de altura. Cabello oscuro, siempre despeinado. Ojos rojos, imposibles de disimular sin magia. Casi siempre lleva la parte baja del rostro cubierta con un panuelo o mascara oscura.",
     story: "Nombre real Kai Prideseek, de una casa noble que ardio en una sola generacion cuando ninguna casa antigua acudio a defenderla. Sin su familia ni los lentes magicos que ocultaban sus ojos de pacto demoniaco, un ex-espia tiefling llamado Mordai Renner lo encontro y entreno en sigilo y engano. Hoy nadie lo llama Kai: viaja con un grupo de aventureros, no por heroismo, sino porque por ahora es lo que mas le conviene.",
     condition: "Sin condiciones actuales.",
+    // ── Datos extendidos para la Ficha completa (solo LOST los usa) ──
+    alignment: "Caotico neutral",
+    age: 25,
+    languages: ["Comun", "Draconico", "Elfo", "Lenguaje de senas", "Jerga de ladrones"],
+    backgroundName: "Charlatan",
+    backgroundText: "En cuanto tuviste edad suficiente para pedir una pinta, no tardaste en apropiarte de un taburete en cada taberna en 10 km a la redonda del lugar en que naciste. Mientras recorrias bares y antros, aprendiste a aprovecharte de los desafortunados que se dejaban colar alguna mentira reconfortante o dos, como una pocion falsa o un arbol genealogico falsificado. De ahi vienen tu Engano y tu Juego de Manos: anos de estafas pequenas antes de convertirte en algo mas peligroso.",
+    storyLong: [
+      { title: "La casa que ardio en una generacion", text: "La Casa Prideseek no tenia siglos de linaje detras, ni tapices bordados con hazanas de tatarabuelos, ni un escudo pulido por generaciones de tradicion. Tenia algo mas reciente y, para las viejas familias del reino, mucho mas ofensivo: sangre ganada en el campo de batalla. El padre de Kai habia levantado el nombre Prideseek de la nada, a punta de victorias militares que ninguna casa antigua pudo igualar ni ignorar. Lo nombraron noble porque no tuvieron mas remedio. Nunca los aceptaron. Cuando las tropas enemigas rodearon las tierras Prideseek, ningun aliado noble movio un dedo. Kai, todavia joven, vio caer todo lo que su familia habia construido en una sola generacion, y lo vio caer solo." },
+      { title: "Los ojos que no podia esconder", text: "Ademas de su familia, esa noche Kai perdio los lentes magicos que durante anos habian mantenido sus ojos de un color marron corriente. Sin ellos volvio el rojo: herencia de un antepasado lejano que, segun la leyenda familiar, habia pactado con algo demoniaco. La marca lo encontro justo cuando ya no tenia magia, familia ni nombre para protegerlo de lo que esos ojos provocaban en cualquiera que los viera." },
+      { title: "Mordai \"Silence\" Renner", text: "Un tiefling ex-espia lo encontro escondiendose en un callejon. Mordai no lo entreno por lastima, sino porque vio potencial: un noble caido, entrenado desde la cuna en liderazgo y presencia, con unos ojos que ya de por si eran una mascara perfecta si sabias usarlos bien. Los anos que siguieron fueron sigilo, engano, y aprender que la identidad no es fija: es una herramienta, tan afilada como cualquier daga." },
+      { title: "Lo que se quebro", text: "En algun punto del entrenamiento, Kai llego a una conclusion fria que hoy lo define: si el mundo se destruye a si mismo con tanta facilidad, tal vez no merece ser salvado. Tal vez lo unico honesto que queda es dejarlo arder, y sobrevivir a los pedazos." },
+      { title: "Quien es Broken hoy", text: "Nadie lo llama Kai, ni siquiera el. \"Broken\" empezo como un apodo cualquiera y se convirtio en la unica identidad que todavia se sostiene en pie. No busca danar a nadie por placer, pero tampoco carga con culpa si otros sufren las consecuencias de sus propias decisiones. Viaja con este grupo por conveniencia (proteccion, recursos) y quizas, en el fondo, por la posibilidad de encontrar respuestas sobre la sangre que corre por sus venas." },
+    ],
+    traits: [
+      { group: "Humano", name: "Diestro", text: "Ganas competencia en una habilidad de tu eleccion. En LOST esto ya esta contado dentro de su lista de habilidades." },
+      { group: "Humano", name: "Ingenioso", text: "Al terminar un descanso largo obtienes 1 uso de Inspiracion heroica. Puedes gastarla para darte ventaja en una tirada de ataque, habilidad o salvacion, en el momento en que mas te convenga." },
+      { group: "Humano", name: "Versatil", text: "Obtienes una dote de origen adicional a tu eleccion, ademas de la que ya te da tu trasfondo. LOST eligio Afortunado." },
+      { group: "Picaro", name: "Ataque furtivo", text: "Una vez por turno, cuando aciertes un ataque con un arma sutil o a distancia, puedes sumar 1d6 de dano extra si tuviste ventaja en esa tirada, o si al menos un aliado tuyo esta a 1.5 m del objetivo (no hace falta ventaja en ese caso)." },
+      { group: "Picaro", name: "Jerga de ladrones", text: "Conoces la jerga secreta de los bajos fondos y un idioma adicional a tu eleccion (LOST tomo Draconico y Elfo)." },
+      { group: "Picaro", name: "Maestria con armas", text: "Puedes usar la propiedad de Maestria de dos tipos de arma con los que tengas competencia. LOST eligio Espada corta (Molestar) y Daga (Mellar); tras un descanso largo puede cambiar esta eleccion si quiere." },
+      { group: "Dote", name: "Afortunado", text: "Tienes 2 puntos de suerte (igual a tu bonif. de competencia). Gasta 1 para darte ventaja en una tirada tuya, o 1 para imponer desventaja a un enemigo que te ataque. Se recuperan tras un descanso largo." },
+      { group: "Dote", name: "Habilidoso", text: "Ganas competencia en 3 habilidades u herramientas adicionales a tu eleccion." },
+    ],
+    savingThrows: { Fuerza: -1, Destreza: 5, Constitucion: 0, Inteligencia: 3, Sabiduria: 1, Carisma: 2 },
+    skills: [
+      { name: "Acrobacias", stat: "Des", mod: 5, text: "Mantener el equilibrio, caer de pie, escapar de un agarre con movimiento." },
+      { name: "Atletismo", stat: "Fue", mod: -1, text: "Trepar, nadar o forcejear cuerpo a cuerpo. El punto flaco de LOST." },
+      { name: "Conocimiento arcano", stat: "Int", mod: 1, text: "Reconocer magia, hechizos y objetos magicos." },
+      { name: "Engano", stat: "Car", mod: 6, text: "Mentir de forma convincente, actuar un papel o fingir intenciones. Su habilidad mas fuerte." },
+      { name: "Historia", stat: "Int", mod: 1, text: "Recordar datos sobre el pasado, reinos y guerras." },
+      { name: "Interpretacion", stat: "Car", mod: 4, text: "Actuar, cantar o entretener a un publico." },
+      { name: "Intimidacion", stat: "Car", mod: 4, text: "Presionar a alguien con amenazas o presencia." },
+      { name: "Investigacion", stat: "Int", mod: 1, text: "Buscar pistas y atar cabos a partir de evidencia." },
+      { name: "Juego de Manos", stat: "Des", mod: 5, text: "Robar bolsillos, esconder objetos, trucos de manos." },
+      { name: "Medicina", stat: "Sab", mod: 1, text: "Estabilizar heridos y diagnosticar dolencias." },
+      { name: "Naturaleza", stat: "Int", mod: 1, text: "Reconocer flora, fauna y terreno." },
+      { name: "Percepcion", stat: "Sab", mod: 3, text: "Notar detalles a simple vista o al escuchar. Percepcion pasiva: 13." },
+      { name: "Perspicacia", stat: "Sab", mod: 3, text: "Detectar mentiras e intenciones ajenas." },
+      { name: "Persuasion", stat: "Car", mod: 4, text: "Convencer a alguien con buenos modos o argumentos honestos." },
+      { name: "Religion", stat: "Int", mod: 1, text: "Conocer deidades, ritos y doctrinas." },
+      { name: "Sigilo", stat: "Des", mod: 7, text: "Moverte sin ser visto ni oido. Su habilidad mas alta." },
+      { name: "Supervivencia", stat: "Sab", mod: 1, text: "Rastrear, orientarte y sobrevivir a la intemperie." },
+      { name: "Trato con Animales", stat: "Sab", mod: 1, text: "Calmar o manejar animales." },
+    ],
+    combatActions: [
+      { title: "Espada corta (mano principal)", text: "+5 para impactar. 1d6 + 3 perforante (2d6 + 3 en critico). Ligera y sutil: puedes usar Destreza. Maestria Molestar: si golpeas, tienes ventaja en tu siguiente ataque contra ese mismo objetivo." },
+      { title: "Daga (mano secundaria)", text: "+5 para impactar. 1d4 + 3 perforante (2d4 + 3 en critico). Ligera, sutil y arrojadiza (alcance 6/18 m). Maestria Mellar: al hacer el ataque extra de arma ligera, puedes hacerlo como parte de la accion de Atacar en vez de como accion adicional." },
+      { title: "Ataque furtivo (1d6)", text: "Una vez por turno, si impactas con la espada corta o la daga y tuviste ventaja (o un aliado esta a 1.5 m del objetivo), suma 1d6 de dano extra." },
+      { title: "Puntos de suerte (Afortunado)", text: "Tienes 2. Gasta 1 para darte ventaja en una tirada tuya (ataque, habilidad o salvacion) antes de ver el resultado, o para imponer desventaja a un enemigo que te ataca. Se recuperan en un descanso largo." },
+      { title: "Inspiracion heroica", text: "1 uso tras cada descanso largo. Gastala para darte ventaja en cualquier tirada tuya." },
+      { title: "Guia rapida de turno", text: "1) Muevete hasta 9 metros. 2) Ataca con la espada corta (accion). 3) Si es ligera y quieres, ataca tambien con la daga (accion adicional, sin sumar tu modificador al dano salvo que sea negativo). 4) Si impactaste con ventaja o un aliado esta pegado al objetivo, suma el Ataque furtivo una sola vez en el turno. 5) Si algo sale mal, considera gastar un punto de suerte." },
+    ],
+    photos: [],
+    sessionLog: [],
     stats: { level: 1, hp: 8, maxHp: 8, ac: 14, initiative: 3, speed: "9 metros", proficiency: 2, passivePerception: 13 },
     attributes: { Fuerza: 8, Destreza: 17, Constitucion: 10, Inteligencia: 12, Sabiduria: 13, Carisma: 15 },
     attacks: ["Espada corta +5 - 1d6 + 3 perforante", "Daga +5 - 1d4 + 3 perforante"],
@@ -1131,9 +1185,27 @@ const otraCampanaCharacters = [
 function loadLocalCampaignState() {
   try {
     const saved = JSON.parse(localStorage.getItem(LOCAL_CAMPAIGN_STORAGE_KEY));
-    if (saved?.characters?.length) return saved;
+    if (saved?.characters?.length) return mergeLocalCampaignState(saved);
   } catch { /* fall through to a fresh template below */ }
   return { characters: clone(otraCampanaCharacters), activity: {} };
+}
+// Backfills any new template fields (equipo nuevo, ficha extendida, etc.) onto una
+// campana local ya guardada, sin tocar lo que el jugador ya tiene o ya edito.
+function mergeLocalCampaignState(saved) {
+  saved.characters = otraCampanaCharacters.map((template) => {
+    const stored = saved.characters.find((c) => c.id === template.id);
+    if (!stored) return clone(template);
+    const merged = { ...clone(template), ...stored };
+    const storedIds = new Set((stored.inventory || []).map((i) => i[0]));
+    const missingItems = (template.inventory || []).filter((i) => !storedIds.has(i[0])).map((i) => clone(i));
+    merged.inventory = [...(stored.inventory || []), ...missingItems];
+    merged.equipped = stored.equipped || template.equipped;
+    merged.currency = stored.currency || template.currency;
+    merged.photos = stored.photos || [];
+    merged.sessionLog = stored.sessionLog || [];
+    return merged;
+  });
+  return saved;
 }
 function saveLocalCampaignState() {
   localStorage.setItem(LOCAL_CAMPAIGN_STORAGE_KEY, JSON.stringify(state));
@@ -1715,6 +1787,159 @@ function renderCharacter() {
   renderInventory();
   renderPendingTrades();
   renderShopIndicator();
+  // Ficha completa: solo los personajes con datos extendidos (por ahora, LOST) muestran las pestanas extra.
+  const hasFullSheet = !!item.skills;
+  document.querySelector("#sheet-tabs").classList.toggle("hidden", !hasFullSheet);
+  if (hasFullSheet) {
+    renderTrasfondo(item);
+    renderRasgos(item);
+    renderHabilidades(item);
+    renderAcciones(item);
+    renderFotos(item);
+    renderBitacora(item);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// Ficha completa de LOST — pestanas: Trasfondo, Rasgos, Habilidades,
+// Acciones, Fotos, Bitacora. "Inventario" reutiliza el panel de siempre.
+// ══════════════════════════════════════════════════════════════════
+function renderTrasfondo(item) {
+  const metaChips = `
+    <div class="lore-meta-row">
+      <span class="lore-meta-chip">Alineamiento: <strong>${escapeHtml(item.alignment || "-")}</strong></span>
+      <span class="lore-meta-chip">Edad: <strong>${item.age ?? "-"}</strong></span>
+      <span class="lore-meta-chip">Idiomas: <strong>${(item.languages || []).map(escapeHtml).join(", ")}</strong></span>
+    </div>`;
+  const longStory = (item.storyLong || []).map(block => `
+    <div class="lore-block">
+      <h3>${escapeHtml(block.title)}</h3>
+      <p>${escapeHtml(block.text)}</p>
+    </div>`).join("");
+  const backgroundBlock = item.backgroundName ? `
+    <div class="lore-block">
+      <h3>Trasfondo: ${escapeHtml(item.backgroundName)}</h3>
+      <p>${escapeHtml(item.backgroundText || "")}</p>
+    </div>` : "";
+  document.querySelector("#trasfondo-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">Quien es</p><h2>Trasfondo</h2></div></div>
+    ${metaChips}
+    <div class="lore-block">
+      <h3>Apariencia</h3>
+      <p>${escapeHtml(item.appearance || "")}</p>
+    </div>
+    ${longStory}
+    ${backgroundBlock}
+  `;
+}
+
+function renderRasgos(item) {
+  const groups = [];
+  (item.traits || []).forEach(t => { if (!groups.includes(t.group)) groups.push(t.group); });
+  const groupLabel = { Humano: "Rasgos de especie: Humano", Picaro: "Rasgos de clase: Picaro", Dote: "Dotes" };
+  const html = groups.map(g => `
+    <p class="trait-group-title">${escapeHtml(groupLabel[g] || g)}</p>
+    ${(item.traits || []).filter(t => t.group === g).map(t => `
+      <div class="trait-card">
+        <h4>${escapeHtml(t.name)}</h4>
+        <p>${escapeHtml(t.text)}</p>
+      </div>`).join("")}
+  `).join("");
+  document.querySelector("#rasgos-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">Como funciona</p><h2>Rasgos</h2></div></div>
+    ${html || '<p class="helper-copy">Sin rasgos cargados.</p>'}
+  `;
+}
+
+function renderHabilidades(item) {
+  const saves = item.savingThrows || {};
+  const saveHTML = Object.entries(saves).map(([name, mod]) => `
+    <div class="save-chip">
+      <div class="save-name">${escapeHtml(name)}</div>
+      <div class="save-mod">${mod >= 0 ? "+" : ""}${mod}</div>
+    </div>`).join("");
+  const skillsHTML = (item.skills || []).map(s => `
+    <div class="skill-row">
+      <strong>${escapeHtml(s.name)}</strong>
+      <span class="skill-stat">${escapeHtml(s.stat)}</span>
+      <span class="skill-mod">${s.mod >= 0 ? "+" : ""}${s.mod}</span>
+      <span class="skill-text">${escapeHtml(s.text || "")}</span>
+    </div>`).join("");
+  document.querySelector("#habilidades-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">Tiradas y competencias</p><h2>Habilidades</h2></div></div>
+    <p class="trait-group-title">Tiradas de salvacion</p>
+    <div class="save-grid">${saveHTML || '<p class="helper-copy">Sin datos.</p>'}</div>
+    <p class="trait-group-title">Habilidades</p>
+    <div class="skill-grid">${skillsHTML || '<p class="helper-copy">Sin datos.</p>'}</div>
+  `;
+}
+
+function renderAcciones(item) {
+  const html = (item.combatActions || []).map(a => `
+    <div class="combat-card">
+      <h4>${escapeHtml(a.title)}</h4>
+      <p>${escapeHtml(a.text)}</p>
+    </div>`).join("");
+  document.querySelector("#acciones-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">En pleno combate</p><h2>Acciones</h2></div></div>
+    ${html || '<p class="helper-copy">Sin acciones cargadas.</p>'}
+  `;
+}
+
+function renderFotos(item) {
+  item.photos ||= [];
+  const grid = item.photos.map((url, i) => `
+    <div class="photo-thumb">
+      <img src="${escapeHtml(url)}" alt="Foto ${i + 1}" />
+      <button type="button" data-remove-photo="${i}">✕</button>
+    </div>`).join("");
+  document.querySelector("#fotos-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">Galeria</p><h2>Fotos</h2></div></div>
+    <div class="photo-add-row">
+      <input id="photo-url-input" type="url" placeholder="Pega el link de una imagen..." />
+      <button class="small-button gold-button" id="photo-add-btn" type="button">+ Agregar</button>
+    </div>
+    <div class="photo-grid">${grid || '<p class="helper-copy">Todavia no hay fotos.</p>'}</div>
+  `;
+  document.querySelector("#photo-add-btn")?.addEventListener("click", () => {
+    const input = document.querySelector("#photo-url-input");
+    const url = input.value.trim();
+    if (!url) return;
+    item.photos.push(url);
+    saveState();
+    renderFotos(item);
+    showToast("Foto agregada.");
+  });
+}
+
+function renderBitacora(item) {
+  item.sessionLog ||= [];
+  const entries = item.sessionLog.map((entry, i) => `
+    <div class="log-entry">
+      <div class="log-entry-date">
+        <span>${escapeHtml(entry.date)}</span>
+        <button type="button" data-remove-log="${i}">Borrar</button>
+      </div>
+      <p>${escapeHtml(entry.text)}</p>
+    </div>`).join("");
+  document.querySelector("#bitacora-panel").innerHTML = `
+    <div class="section-title-row"><div><p class="eyebrow">Que paso</p><h2>Bitacora de sesiones</h2></div></div>
+    <div class="log-add-row">
+      <textarea id="log-text-input" placeholder="Que paso en esta sesion..."></textarea>
+      <button class="small-button gold-button" id="log-add-btn" type="button">+ Agregar entrada</button>
+    </div>
+    ${entries || '<p class="helper-copy">Todavia no hay entradas.</p>'}
+  `;
+  document.querySelector("#log-add-btn")?.addEventListener("click", () => {
+    const input = document.querySelector("#log-text-input");
+    const text = input.value.trim();
+    if (!text) return;
+    const date = new Date().toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" });
+    item.sessionLog.unshift({ date, text });
+    saveState();
+    renderBitacora(item);
+    showToast("Entrada guardada.");
+  });
 }
 function renderItemCard(entry, equipped, showEquip) {
   const [id, name, quantity, itemCategory, description] = entry;
@@ -2014,6 +2239,8 @@ async function activateCharacter(id) {
   const ok = await checkPassword(id);
   if (!ok) return;
   activeCharacterId = id;
+  document.querySelectorAll(".sheet-tab").forEach(b => b.classList.toggle("active", b.dataset.sheetTab === "inventario"));
+  document.querySelectorAll(".sheet-panel").forEach(p => p.classList.toggle("active", p.id === "tab-inventario"));
   renderCharacter();
   showView("character-view");
   document.querySelector("#open-add-item").classList.toggle("hidden", !hasDMPowers());
@@ -2045,6 +2272,24 @@ document.addEventListener("click", (event) => {
   if (invTab) {
     document.querySelectorAll(".inv-tab").forEach(b => b.classList.toggle("active", b === invTab));
     document.querySelectorAll(".inv-panel").forEach(p => p.classList.toggle("active", p.id === `inv-${invTab.dataset.invTab}`));
+  }
+  // Ficha completa: pestanas de nivel superior (Inventario/Trasfondo/Rasgos/...)
+  const sheetTab = event.target.closest("[data-sheet-tab]");
+  if (sheetTab) {
+    document.querySelectorAll(".sheet-tab").forEach(b => b.classList.toggle("active", b === sheetTab));
+    document.querySelectorAll(".sheet-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${sheetTab.dataset.sheetTab}`));
+  }
+  const removePhoto = event.target.closest("[data-remove-photo]");
+  if (removePhoto) {
+    const currentCharacter = character();
+    currentCharacter.photos.splice(Number(removePhoto.dataset.removePhoto), 1);
+    saveState(); renderFotos(currentCharacter);
+  }
+  const removeLog = event.target.closest("[data-remove-log]");
+  if (removeLog) {
+    const currentCharacter = character();
+    currentCharacter.sessionLog.splice(Number(removeLog.dataset.removeLog), 1);
+    saveState(); renderBitacora(currentCharacter);
   }
   const useButton = event.target.closest("[data-use-item]");
   if (useButton) {

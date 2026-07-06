@@ -101,32 +101,68 @@
         </section>
       </section>
 
-      <!-- Character view: inventory only -->
+      <!-- Character view -->
       <section class="view" id="character-view">
         <article class="profile-hero" id="profile-hero"></article>
 
-        <article class="panel-card">
-          <div class="section-title-row">
-            <div>
-              <p class="eyebrow">Equipo y objetos</p>
-              <h2>Inventario</h2>
-            </div>
-            <button class="small-button gold-button hidden" id="open-add-item" type="button">+ Agregar</button>
-          </div>
-          <div class="currency-card">
-            <p class="eyebrow">Monedas</p>
-            <div class="currency-grid" id="currency-grid"></div>
-            <p class="coin-weight-note" id="coin-weight-total"></p>
-          </div>
-          <section class="carry-card" id="carry-card"></section>
-          <div class="inventory-list" id="inventory-list"></div>
-        </article>
+        <div class="sheet-tabs hidden" id="sheet-tabs">
+          <button class="sheet-tab active" data-sheet-tab="inventario" type="button">Inventario</button>
+          <button class="sheet-tab" data-sheet-tab="trasfondo" type="button">Trasfondo</button>
+          <button class="sheet-tab" data-sheet-tab="rasgos" type="button">Rasgos</button>
+          <button class="sheet-tab" data-sheet-tab="habilidades" type="button">Habilidades</button>
+          <button class="sheet-tab" data-sheet-tab="acciones" type="button">Acciones</button>
+          <button class="sheet-tab" data-sheet-tab="fotos" type="button">Fotos</button>
+          <button class="sheet-tab" data-sheet-tab="bitacora" type="button">Bitacora</button>
+        </div>
 
-        <article class="panel-card compact-card">
-          <p class="eyebrow">Registro reciente</p>
-          <h2>Actividad</h2>
-          <div class="activity-list" id="activity-list"></div>
-        </article>
+        <div class="sheet-panel active" id="tab-inventario">
+          <article class="panel-card">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Equipo y objetos</p>
+                <h2>Inventario</h2>
+              </div>
+              <button class="small-button gold-button hidden" id="open-add-item" type="button">+ Agregar</button>
+            </div>
+            <div class="currency-card">
+              <p class="eyebrow">Monedas</p>
+              <div class="currency-grid" id="currency-grid"></div>
+              <p class="coin-weight-note" id="coin-weight-total"></p>
+            </div>
+            <section class="carry-card" id="carry-card"></section>
+            <div class="inventory-list" id="inventory-list"></div>
+          </article>
+
+          <article class="panel-card compact-card">
+            <p class="eyebrow">Registro reciente</p>
+            <h2>Actividad</h2>
+            <div class="activity-list" id="activity-list"></div>
+          </article>
+        </div>
+
+        <div class="sheet-panel" id="tab-trasfondo">
+          <article class="panel-card" id="trasfondo-panel"></article>
+        </div>
+
+        <div class="sheet-panel" id="tab-rasgos">
+          <article class="panel-card" id="rasgos-panel"></article>
+        </div>
+
+        <div class="sheet-panel" id="tab-habilidades">
+          <article class="panel-card" id="habilidades-panel"></article>
+        </div>
+
+        <div class="sheet-panel" id="tab-acciones">
+          <article class="panel-card" id="acciones-panel"></article>
+        </div>
+
+        <div class="sheet-panel" id="tab-fotos">
+          <article class="panel-card" id="fotos-panel"></article>
+        </div>
+
+        <div class="sheet-panel" id="tab-bitacora">
+          <article class="panel-card" id="bitacora-panel"></article>
+        </div>
       </section>
       <!-- DM View -->
       <section class="view" id="dm-view">

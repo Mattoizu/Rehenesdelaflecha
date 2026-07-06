@@ -1709,3 +1709,221 @@ button[data-edit-item] { font-size: .82rem; }
   color: var(--gold);
   background: rgba(123, 87, 42, .2);
 }
+
+/* ── Ficha completa: tabs de nivel superior en character-view ── */
+.sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+.sheet-tabs.hidden { display: none; }
+.sheet-tab {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.1);
+  color: var(--muted);
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: .8rem;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.sheet-tab:hover { color: var(--text); border-color: rgba(255,255,255,.22); }
+.sheet-tab.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #1a1208;
+  font-weight: 600;
+}
+.sheet-panel { display: none; }
+.sheet-panel.active { display: block; }
+
+/* Bloques de texto largo (trasfondo) */
+.lore-block { margin-bottom: 18px; }
+.lore-block:last-child { margin-bottom: 0; }
+.lore-block h3 {
+  font-size: .95rem;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.lore-block p {
+  font-size: .88rem;
+  line-height: 1.55;
+  color: var(--text);
+  opacity: .92;
+}
+.lore-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.lore-meta-chip {
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: .74rem;
+  color: var(--muted);
+}
+.lore-meta-chip strong { color: var(--text); }
+
+/* Rasgos / dotes */
+.trait-group-title {
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin: 18px 0 8px;
+}
+.trait-group-title:first-child { margin-top: 0; }
+.trait-card {
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.trait-card h4 {
+  font-size: .86rem;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.trait-card p {
+  font-size: .82rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Habilidades */
+.skill-grid { display: grid; gap: 6px; }
+.skill-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.skill-row strong { font-size: .84rem; color: var(--text); }
+.skill-row .skill-stat { font-size: .7rem; color: var(--muted); text-transform: uppercase; }
+.skill-row .skill-text { grid-column: 1 / -1; font-size: .76rem; color: var(--muted); margin-top: 2px; }
+.skill-row .skill-mod {
+  font-weight: 700;
+  color: var(--gold);
+  font-size: .95rem;
+}
+.save-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.save-chip {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+}
+.save-chip .save-name { font-size: .68rem; color: var(--muted); text-transform: uppercase; }
+.save-chip .save-mod { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+
+/* Acciones de combate */
+.combat-card {
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.combat-card h4 { font-size: .86rem; color: var(--gold); margin-bottom: 4px; }
+.combat-card p { font-size: .82rem; color: var(--muted); line-height: 1.5; }
+
+/* Fotos */
+.photo-add-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.photo-add-row input {
+  flex: 1;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+.photo-thumb {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255,255,255,.1);
+}
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-thumb button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(10,10,10,.7);
+  border: none;
+  color: #fff;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: .7rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+/* Bitacora de sesiones */
+.log-add-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.log-add-row textarea {
+  min-height: 70px;
+  resize: vertical;
+  font-family: inherit;
+}
+.log-entry {
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.log-entry-date {
+  font-size: .7rem;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.log-entry-date button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: .7rem;
+}
+.log-entry p {
+  font-size: .84rem;
+  color: var(--text);
+  opacity: .92;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
