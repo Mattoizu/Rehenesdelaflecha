@@ -2013,6 +2013,33 @@ function renderAcciones(item) {
   `;
 }
 
+// Esta app no tiene servidor propio (es un sitio estatico + localStorage), asi que no hay
+// donde "subir" un archivo en el sentido tradicional. En vez de eso, leemos la imagen elegida
+// directamente en el navegador, la reducimos de tamano con un canvas y la guardamos como
+// data URL (texto) junto con el resto de la ficha. Asi funciona sin backend, con el unico
+// limite de que localStorage tiene poco espacio (~5-10 MB por sitio), por eso comprimimos.
+function resizeImageFile(file, maxSize = 1000, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("El archivo no es una imagen valida."));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function renderFotos(item) {
   item.photos ||= [];
   const grid = item.photos.map((url, i) => `
@@ -2023,19 +2050,48 @@ function renderFotos(item) {
   document.querySelector("#fotos-panel").innerHTML = `
     <div class="section-title-row"><div><p class="eyebrow">Galeria</p><h2>Fotos</h2></div></div>
     <div class="photo-add-row">
-      <input id="photo-url-input" type="url" placeholder="Pega el link de una imagen..." />
-      <button class="small-button gold-button" id="photo-add-btn" type="button">+ Agregar</button>
+      <label class="small-button gold-button" for="photo-file-input" style="text-align:center;cursor:pointer">
+        Subir foto desde el celular/PC
+        <input id="photo-file-input" type="file" accept="image/*" class="hidden" />
+      </label>
+    </div>
+    <div class="photo-add-row">
+      <input id="photo-url-input" type="url" placeholder="...o pega el link de una imagen" />
+      <button class="small-button" id="photo-add-btn" type="button">+ Agregar link</button>
     </div>
     <div class="photo-grid">${grid || '<p class="helper-copy">Todavia no hay fotos.</p>'}</div>
   `;
+  // saveState() is async — its synchronous body still throws QuotaExceededError
+  // through the returned (rejected) promise, so this must be awaited to actually catch it.
+  const addPhoto = async (url) => {
+    item.photos.push(url);
+    try {
+      await saveState();
+    } catch (e) {
+      item.photos.pop();
+      showToast("No hay espacio para mas fotos en este navegador. Borra alguna primero.");
+      renderFotos(item);
+      return;
+    }
+    renderFotos(item);
+    showToast("Foto agregada.");
+  };
   document.querySelector("#photo-add-btn")?.addEventListener("click", () => {
     const input = document.querySelector("#photo-url-input");
     const url = input.value.trim();
     if (!url) return;
-    item.photos.push(url);
-    saveState();
-    renderFotos(item);
-    showToast("Foto agregada.");
+    addPhoto(url);
+  });
+  document.querySelector("#photo-file-input")?.addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageFile(file);
+      await addPhoto(dataUrl);
+    } catch (e) {
+      showToast("No se pudo cargar esa imagen.");
+    }
+    event.target.value = "";
   });
 }
 

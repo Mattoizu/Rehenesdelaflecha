@@ -2029,3 +2029,11 @@ button[data-edit-item] { font-size: .82rem; }
   border-color: var(--gold);
   border-style: dashed;
 }
+
+/* Boton de "Subir foto" (es un <label> asociado a un <input type=file> oculto) */
+.photo-add-row label.small-button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
