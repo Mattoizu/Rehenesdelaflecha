@@ -2037,3 +2037,27 @@ button[data-edit-item] { font-size: .82rem; }
   align-items: center;
   justify-content: center;
 }
+
+/* Encabezado de portada: emblema circular del grupo 2024 arriba, texto abajo */
+.hero-card.hero-home {
+  min-height: 0;
+  padding: clamp(18px, 4vw, 32px);
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(232,184,94,.10), transparent 60%),
+    linear-gradient(145deg, rgba(43, 26, 23, .97), rgba(24, 16, 16, .97));
+}
+.hero-card.hero-home::before { display: none; }
+.hero-emblem {
+  display: block;
+  width: min(300px, 70vw);
+  height: auto;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  filter: drop-shadow(0 10px 28px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(232,184,94,.18));
+}
+.hero-card.hero-home > p:not(.eyebrow) { margin-left: auto; margin-right: auto; }
+@media (max-width: 520px) {
+  .hero-card.hero-home { padding: 16px; }
+  .hero-emblem { width: min(240px, 72vw); margin-bottom: 12px; }
+}

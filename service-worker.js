@@ -1,8 +1,8 @@
-const CACHE_NAME = "ciudadela-jugadores-v24";
+const CACHE_NAME = "ciudadela-jugadores-v25";
 const IMAGE_FILES = [
   "./grupo1.jpeg", "./grupo2.jpeg", "./grupo3.jpeg", "./grupo4.jpeg",
   "./portrait-kelsier.svg", "./portrait-kolin.svg", "./portrait-rokudan.svg",
-  "./portrait-gromar.svg", "./grupo-chibi.png",
+  "./portrait-gromar.svg", "./grupo-chibi.png", "./grupo-2024.png",
   "./icon.svg",
 ];
 
