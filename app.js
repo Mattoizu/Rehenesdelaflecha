@@ -310,7 +310,7 @@ function mergeRemoteState(saved) {
       stats: { ...initial.stats, ...stored.stats },
       attributes: { ...initial.attributes, ...stored.attributes },
       inventory: mergeInventory(initial.id, initial.inventory, stored.inventory || []),
-      equipped: normalizeEquipped(stored.equipped ?? clone(initial.equipped || []), mergeInventory(initial.id, initial.inventory, stored.inventory || [])),
+      ...normalizeEquipment(stored.equipped ?? clone(initial.equipped || []), mergeInventory(initial.id, initial.inventory, stored.inventory || [])),
       currency: mergeCurrency(initial.currency, stored),
       resourceUses: stored.resourceUses || {},
       sheetImage: stored.sheetImage ?? null,
@@ -331,7 +331,7 @@ const SLOT_LABELS = {
   "main-hand": "Mano principal", "off-hand": "Mano secundaria", "two-hands": "Dos manos",
   armor: "Armadura", shield: "Escudo", focus: "Foco", head: "Cabeza", neck: "Cuello",
   body: "Cuerpo", back: "Espalda", belt: "Cinturon", feet: "Pies", hands: "Manos",
-  "ring-left": "Anillo izquierdo", "ring-right": "Anillo derecho", other: "Otro",
+  "ring-left": "Anillo izquierdo", "ring-right": "Anillo derecho", ring: "Anillo", arms: "Brazos", eyes: "Ojos", other: "Otro",
 };
 const SLOT_BY_ITEM = {
   "espada-ancestral": "main-hand", "cota-malla": "armor", escudo: "shield", jabalina: "main-hand",
@@ -1100,6 +1100,39 @@ WEAPONS_2024.forEach(([id, , , props]) => {
 ["cristal-arcano", "baston-arcano", "orbe-arcano", "vara-arcana", "varita-arcana", "rama-muerdago", "baston-druidico",
   "varita-tejo", "simbolo-sagrado-amuleto", "simbolo-sagrado-emblema", "relicario"].forEach((id) => { SLOT_BY_ITEM[id] = "focus"; });
 Object.assign(SLOT_BY_ITEM, { red: "main-hand", "ropa-calidad": "body", tunica: "body", "ropas-disfraz": "body", aljaba: "back" });
+// Armas ligeras: con una ya en la mano principal, otra ligera va a la mano secundaria (combate con dos armas).
+const LIGHT_WEAPONS = new Set(WEAPONS_2024.filter(([, , , props]) => /^liger|, liger/i.test(props)).map(([id]) => id));
+["daga-ceremonial", "daga-ponzona", "cimitarra-velocidad", "garra-silvana"].forEach((id) => LIGHT_WEAPONS.add(id));
+// Tesoros del modulo que se equipan.
+Object.assign(SLOT_BY_ITEM, {
+  "daga-ceremonial": "main-hand", "esmeralda-espada": "main-hand", "antorcha-verde": "off-hand",
+  "varita-enmaranar": "focus", "anillo-almacenamiento": "ring", "flecha-magica": "other", "silbato-llamador-nocturno": "other",
+});
+// Objetos magicos: ranura segun el tipo de objeto (como en D&D: una armadura, un escudo, dos anillos,
+// un objeto por parte del cuerpo; cualquier otro objeto se lleva encima sin ocupar ranura).
+const MAGIC_SLOT_RULES = [
+  [/^(negrarma|arco-energia|arco-juramentado|garrote-grande-atronador)$/, "two-hands"],
+  [/^(arma-|matadragones|matagigantes|maza-|daga-|espada-|filo-|defensora|vengadora|hoja-lunar|hierro-escarcha|ladrona-|hacha-|martillo-|garra-|cimitarra-|jabalina-|tridente-|oleaje|rotundo|baston-acrobata)/, "main-hand"],
+  [/^(armadura-|malla-|cota-)/, "armor"],
+  [/^escudo-/, "shield"],
+  [/^anillo-/, "ring"],
+  [/^(amuleto-|talisman|talismán|collar-|colgante-|medallón-|escarabajo-)/, "neck"],
+  [/^(capa-|manto-|alas-)/, "back"],
+  [/^(botas-|babuchas-)/, "feet"],
+  [/^(guantes-|guanteletes-|vendas-)/, "hands"],
+  [/^brazales-/, "arms"],
+  [/^cinturon-/, "belt"],
+  [/^(yelmo-|sombrero-|diadema-|gorro-)/, "head"],
+  [/^(anteojos-|ojo-)/, "eyes"],
+  [/^(tunica-|ropas-)/, "body"],
+  [/^(baston-|vara-|varita-|cetro-|orbe-)/, "focus"],
+];
+MAGIC_2024.forEach(([id]) => {
+  if (SLOT_BY_ITEM[id] || MAGIC_CONSUMABLE_2024.test(id)) return;
+  const rule = MAGIC_SLOT_RULES.find(([pattern]) => pattern.test(id));
+  SLOT_BY_ITEM[id] = rule ? rule[1] : "other";
+});
+SLOT_BY_ITEM["orbe-dragones"] = "other";
 
 let ITEM_DATABASE = ITEM_DATABASE_2024;
 
@@ -1108,8 +1141,8 @@ const MOCHILA_CATEGORIES = ["Utilidad", "Historia"];
 
 // Display order for equipped slots
 const SLOT_ORDER = [
-  "body", "armor", "head", "neck", "hands", "feet", "back", "belt",
-  "ring-left", "ring-right",
+  "body", "armor", "head", "eyes", "neck", "arms", "hands", "feet", "back", "belt",
+  "ring", "ring-left", "ring-right",
   "shield", "focus",
   "two-hands", "main-hand", "off-hand",
   "other"
@@ -1468,7 +1501,50 @@ function mergeCurrency(initialCurrency, stored) {
   if (!stored.currency && legacyGold) currency.po = legacyGold[2];
   return currency;
 }
-function equipmentSlot(item) { return SLOT_BY_ITEM[item[0]] || item[5] || "other"; }
+// Los objetos agregados desde el buscador llevan un sufijo de fecha (malla-elfica-1796280624096):
+// se busca su objeto base por id o por nombre para saber su ranura.
+function baseItemId(item) {
+  const id = item[0];
+  if (SLOT_BY_ITEM[id] || LIGHT_WEAPONS.has(id)) return id;
+  const stripped = id.replace(/-\d{10,}$/, "");
+  if (stripped !== id && ITEM_DATABASE.some(([dbId]) => dbId === stripped)) return stripped;
+  return ITEM_DATABASE.find(([, dbName]) => dbName === item[1])?.[0] || id;
+}
+function equipmentSlot(item, offHand) {
+  if (offHand && item[0] === offHand) return "off-hand";
+  const base = baseItemId(item);
+  return SLOT_BY_ITEM[base] || item[5] || "other";
+}
+function isLightWeapon(item) { return LIGHT_WEAPONS.has(baseItemId(item)); }
+// Cuantos objetos caben a la vez en una ranura (D&D: dos anillos, uno por mano).
+const SLOT_CAPACITY = { ring: 2 };
+const MAX_ATTUNED = 3;
+function requiresAttunement(item) { return /requiere sintonizacion/i.test(item[4] || ""); }
+// Equipa un objeto respetando ranuras, manos y combate con dos armas ligeras.
+// Devuelve la nueva lista de equipados y que arma va en la mano secundaria.
+function equipItem(equipped, inventory, item, offHand) {
+  const find = (id) => inventory.find(([itemId]) => itemId === id);
+  let off = offHand && equipped.includes(offHand) && offHand !== item[0] ? offHand : null;
+  let slot = equipmentSlot(item);
+  if (slot === "main-hand" && isLightWeapon(item)) {
+    const others = equipped.map(find).filter(Boolean);
+    const main = others.find((other) => equipmentSlot(other, off) === "main-hand");
+    const handBusy = others.some((other) => ["off-hand", "shield", "two-hands"].includes(equipmentSlot(other, off)));
+    if (main && isLightWeapon(main) && !handBusy) { slot = "off-hand"; off = item[0]; }
+  }
+  const conflicts = SLOT_CAPACITY[slot] ? [] : conflictingSlots(slot);
+  let next = equipped.filter((id) => {
+    const other = find(id);
+    return id !== item[0] && (!other || !conflicts.includes(equipmentSlot(other, off)));
+  });
+  if (SLOT_CAPACITY[slot]) {
+    const same = next.filter((id) => find(id) && equipmentSlot(find(id), off) === slot);
+    while (same.length >= SLOT_CAPACITY[slot]) { const drop = same.shift(); next = next.filter((id) => id !== drop); }
+  }
+  next.push(item[0]);
+  if (off && !next.includes(off)) off = null;
+  return { equipped: next, offHand: off };
+}
 function itemWeight(item) { return item[6] ?? WEIGHT_BY_ITEM[item[0]] ?? 0; }
 // Fuerza x 15 lb. carryMultiplier = 2 para quien cuenta como un tamano mas grande
 // (Constitucion poderosa del goliat).
@@ -1488,25 +1564,18 @@ function conflictingSlots(slot) {
   if (slot === "other") return [];
   return [slot];
 }
-function normalizeEquipped(equipped, inventory = []) {
-  const normalized = [];
-  equipped.forEach((id) => {
+function normalizeEquipment(equipped, inventory = []) {
+  let result = { equipped: [], offHand: null };
+  [...new Set(equipped)].forEach((id) => {
     const item = inventory.find(([itemId]) => itemId === id);
-    if (!item) return;
-    const conflicts = conflictingSlots(equipmentSlot(item));
-    const withoutConflicts = normalized.filter((equippedId) => {
-      const equippedItem = inventory.find(([itemId]) => itemId === equippedId);
-      return !equippedItem || !conflicts.includes(equipmentSlot(equippedItem));
-    });
-    normalized.length = 0;
-    normalized.push(...withoutConflicts, id);
+    if (item) result = equipItem(result.equipped, inventory, item, result.offHand);
   });
-  return [...new Set(normalized)];
+  return result;
 }
 function fixStoredSlots(inventory) {
   // Fix any items with wrong slots saved in Firestore
   return inventory.map(item => {
-    const officialSlot = SLOT_BY_ITEM[item[0]];
+    const officialSlot = SLOT_BY_ITEM[baseItemId(item)];
     if (officialSlot && item[5] && item[5] !== officialSlot) {
       const fixed = [...item];
       fixed[5] = officialSlot;
@@ -2302,7 +2371,7 @@ function renderItemCard(entry, equipped, showEquip) {
     <article class="inventory-item${equipped ? ' is-equipped' : ' is-draggable'}"${dragAttrs}>
       <div>
         <h3>${escapeHtml(name)} <span class="quantity">${isRope ? quantity + ' ft' : 'x' + quantity}</span>${equipped ? ' <span class="equipped-badge">Equipado</span>' : ""}</h3>
-        <p class="item-desc">${isEquip ? `<span class="item-slot-label">${escapeHtml(SLOT_LABELS[equipmentSlot(entry)])}</span> · ` : ""}${escapeHtml(descConverted)}</p>
+        <p class="item-desc">${isEquip ? `<span class="item-slot-label">${escapeHtml(SLOT_LABELS[equipmentSlot(entry, equipped ? character()?.offHand : null)] || "Otro")}</span> · ` : ""}${escapeHtml(descConverted)}</p>
         ${metaChips ? `<div class="item-meta-row">${metaChips}</div>` : ""}
       </div>
       <div class="item-actions">
@@ -2470,7 +2539,7 @@ function renderInventory() {
   // ── Tab: En uso ── sorted by slot, equipped first ──
   const activoItems = item.inventory.filter(e => ACTIVO_CATEGORIES.includes(e[3]));
   const slotRank = (entry) => {
-    const slot = equipmentSlot(entry);
+    const slot = equipmentSlot(entry, item.offHand);
     const idx = SLOT_ORDER.indexOf(slot);
     return idx === -1 ? SLOT_ORDER.length : idx;
   };
@@ -2713,13 +2782,21 @@ document.addEventListener("click", (event) => {
     const equipped = currentCharacter.equipped.includes(item[0]);
     if (equipped) {
       currentCharacter.equipped = currentCharacter.equipped.filter((id) => id !== item[0]);
+      if (currentCharacter.offHand === item[0]) currentCharacter.offHand = null;
     } else {
-      const conflicts = conflictingSlots(equipmentSlot(item));
-      currentCharacter.equipped = currentCharacter.equipped.filter((id) => {
-        const equippedItem = currentCharacter.inventory.find(([itemId]) => itemId === id);
-        return !equippedItem || !conflicts.includes(equipmentSlot(equippedItem));
-      });
-      currentCharacter.equipped.push(item[0]);
+      if (requiresAttunement(item)) {
+        const attuned = currentCharacter.equipped.filter((id) => {
+          const other = currentCharacter.inventory.find(([itemId]) => itemId === id);
+          return other && requiresAttunement(other);
+        });
+        if (attuned.length >= MAX_ATTUNED) {
+          showToast(`Ya tienes ${MAX_ATTUNED} objetos sintonizados. Quitate uno antes de equipar ${item[1]}.`);
+          return;
+        }
+      }
+      const result = equipItem(currentCharacter.equipped, currentCharacter.inventory, item, currentCharacter.offHand);
+      currentCharacter.equipped = result.equipped;
+      currentCharacter.offHand = result.offHand;
     }
     addActivity(`${equipped ? "Quitaste" : "Equipaste"} ${item[1]}.`);
     saveState(); renderInventory(); showToast(`${item[1]} ${equipped ? "guardado" : "equipado"}.`);
