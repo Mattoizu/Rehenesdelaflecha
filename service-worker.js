@@ -1,4 +1,4 @@
-const CACHE_NAME = "ciudadela-jugadores-v23";
+const CACHE_NAME = "ciudadela-jugadores-v24";
 const IMAGE_FILES = [
   "./grupo1.jpeg", "./grupo2.jpeg", "./grupo3.jpeg", "./grupo4.jpeg",
   "./portrait-kelsier.svg", "./portrait-kolin.svg", "./portrait-rokudan.svg",
@@ -24,7 +24,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== location.origin) return;
 
-  // NUNCA cachear c??digo ??? siempre desde red
+  // Codigo: nunca desde cache; siempre se revisa en la red si hay version nueva.
   const isCode = url.pathname.endsWith(".js") ||
                  url.pathname.endsWith(".css") ||
                  url.pathname.endsWith(".html") ||
@@ -32,12 +32,12 @@ self.addEventListener("fetch", (event) => {
                  url.pathname.endsWith(".webmanifest");
   if (isCode) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request, { cache: "no-cache" }).catch(() => caches.match(event.request))
     );
     return;
   }
 
-  // Im??genes: cache first
+  // Imagenes: primero la cache.
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );

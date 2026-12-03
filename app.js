@@ -3480,4 +3480,21 @@ document.addEventListener("click", async (e) => {
   if (e.target.id === "auth-close-btn") document.querySelector("#auth-screen").style.display = "none";
 });
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js");
+// Actualizacion automatica: cuando se publica una version nueva, el service worker nuevo
+// toma el control y la pagina se recarga una vez sola para usarla.
+if ("serviceWorker" in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+  navigator.serviceWorker.register("./service-worker.js").then((registration) => {
+    // Revisar si hay version nueva al volver a la app (celular en segundo plano) y cada 30 minutos.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") registration.update().catch(() => {});
+    });
+    setInterval(() => registration.update().catch(() => {}), 30 * 60 * 1000);
+  });
+}
