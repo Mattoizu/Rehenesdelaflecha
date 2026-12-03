@@ -1,5 +1,6 @@
-const STORAGE_KEY = "ciudadela-sombria-jugadores-v2";
-// v2: identities without level text, dynamic level badge
+const STORAGE_KEY = "ciudadela-sombria-2024-v1";
+// Grupo 2024 (Kelsier, Kolin, Rokudan, Gromar). La clave anterior
+// ("ciudadela-sombria-jugadores-v2") era del grupo antiguo y queda intacta en cada navegador.
 
 // ── Firebase ──────────────────────────────────────────────────────────────────
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -15,20 +16,23 @@ const firebaseConfig = {
   appId: "1:607151809552:web:806b1b18afe81e8e7f5695"
 };
 
+// Pruebas locales: en localhost la app lee Firebase pero NUNCA escribe en el.
+const LOCAL_TEST = ["localhost", "127.0.0.1"].includes(location.hostname);
+async function cloudWrite(ref, data) {
+  if (LOCAL_TEST) { console.info("[prueba local] escritura a Firebase omitida:", ref.path); return; }
+  return setDoc(ref, data);
+}
+
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp);
 const auth = getAuth(firebaseApp);
 const DM_EMAIL = "matias.patapia@hotmail.com";
-const STATE_DOC = doc(db, "campana", "estado");
+// Grupo 2024 en documentos propios: "campana/estado" y "campana/tienda" son del grupo
+// antiguo y no se tocan.
+const STATE_DOC = doc(db, "campana", "estado-2024");
 // ── Tiendas ────────────────────────────────────────────────────────
-const ITEM_COIN_OVERRIDE = {
-  "cerveza-garon": "pc",
-  "vino-barato": "pp",
-  "comida-pobre": "pp",
-  "comida-comun": "pp",
-  "habitacion-comun": "pp",
-  "habitacion-decente": "po",
-};
+// Moneda preferida para algun objeto concreto (si no, se elige la que da un precio entero).
+const ITEM_COIN_OVERRIDE = {};
 
 // Conversion rates relative to PC (copper): 1 PO = 100 PC, 1 PP = 10 PC, 1 PE = 50 PC, 1 PPT = 1000 PC
 const COIN_VALUE_IN_PC = { pc: 1, pp: 10, pe: 50, po: 100, ppt: 1000 };
@@ -78,11 +82,13 @@ function attemptSmartPayment(currency, totalCostInTargetCoin, targetCoin) {
   return remaining <= 0 ? newCurrency : null;
 }
 
-function defaultCoinFor(price, itemId) {
-  if (itemId && ITEM_COIN_OVERRIDE[itemId]) return ITEM_COIN_OVERRIDE[itemId];
-  if (price <= 1) return "pc";
-  if (price < 10) return "pp";
-  return "po";
+// Los precios de ITEM_DATABASE estan en PO. Las tiendas guardan { price, coin } con precio entero
+// en esa moneda: 0,04 PO -> 4 PC; 0,5 PO -> 5 PP; 25 PO -> 25 PO.
+function defaultShopPrice(valuePO, itemId) {
+  const pc = Math.round((valuePO || 0) * 100);
+  let coin = ITEM_COIN_OVERRIDE[itemId];
+  if (!coin) coin = pc % 100 === 0 ? "po" : pc % 10 === 0 ? "pp" : "pc";
+  return { price: Math.max(pc > 0 ? 1 : 0, Math.round(pc / COIN_VALUE_IN_PC[coin])), coin };
 }
 
 const SHOP_TYPES = {
@@ -90,51 +96,51 @@ const SHOP_TYPES = {
     name: "Herrero",
     // Stock realista de pueblo pequeño: pocas armas básicas, sin objetos magicos
     defaultItems: [
-      ["espada-corta", 2], ["daga", 4], ["hacha-mano", 2], ["lanza", 2],
-      ["arco-corto", 1], ["armadura-cuero", 1], ["escudo", 1],
+      ["espada-corta", 2], ["daga", 4], ["hacha-mano", 2], ["lanza", 2], ["maza", 1],
+      ["arco-corto", 1], ["flecha", 40], ["armadura-cuero", 1], ["escudo", 1],
     ],
   },
   boticario: {
     name: "Boticario",
     // Casi nada de pociones - un pueblo pequeño no tiene boticario surtido
     defaultItems: [
-      ["pocion-curacion", 1], ["antitoxina", 1], ["aceite", 3], ["vela", 5],
+      ["pocion-curacion", 1], ["antitoxina", 1], ["utiles-sanador", 1], ["aceite-frasco", 3], ["vela", 5],
     ],
   },
   tienda_general: {
     name: "Tienda General",
     // Lo mas surtido - objetos cotidianos y baratos
     defaultItems: [
-      ["antorcha", 10], ["racion-viaje", 10], ["cuerda-canamo", 3], ["mochila", 2],
-      ["saco", 3], ["navaja", 2], ["yesca", 4], ["clavos-hierro", 5], ["candado", 1],
+      ["antorcha", 10], ["racion", 10], ["cuerda-canamo", 3], ["mochila", 2], ["odre", 2],
+      ["petate", 2], ["saco", 3], ["yesquero", 4], ["pinchos-hierro", 5], ["cerradura", 1],
     ],
   },
   mercader_magico: {
     name: "Mercader Mágico",
     // No deberia existir en pueblos pequeños - dejar vacio o casi
     defaultItems: [
-      ["pergamino-conjuro", 1],
+      ["pergamino-conjuro-n1", 1],
     ],
   },
   establos: {
     name: "Establos",
     defaultItems: [
-      ["poni", 1], ["mula", 1], ["silla-montar", 1],
+      ["poni", 1], ["burro-mula", 1], ["silla-monta", 1], ["alimento-animal", 10], ["establo", 10],
     ],
   },
   taberna: {
     name: "Taberna",
     // El Old Boar Inn de Garon - sencillo pero con lo basico cubierto
     defaultItems: [
-      ["cerveza-garon", 99], ["vino-barato", 20], ["comida-pobre", 20],
+      ["cerveza-garon", 99], ["vino-barato", 20], ["pan-hogaza", 10], ["queso-cuna", 5], ["comida-pobre", 20],
       ["comida-comun", 10], ["habitacion-comun", 10], ["habitacion-decente", 4],
-      ["racion-viaje", 6],
+      ["racion", 6],
     ],
   },
 };
 
 // Shop state in Firestore: { openShops: ["herrero", "boticario"], shopStock: { "herrero": { "espada-larga": {qty: 5, price: 15} } } }
-const SHOP_DOC = doc(db, "campana", "tienda");
+const SHOP_DOC = doc(db, "campana", "tienda-2024");
 
 async function loadShopState() {
   try {
@@ -145,7 +151,7 @@ async function loadShopState() {
 
 async function saveShopState(shopState) {
   try {
-    await setDoc(SHOP_DOC, shopState);
+    await cloudWrite(SHOP_DOC, shopState);
   } catch(e) { console.warn("Shop save failed:", e); }
 }
 
@@ -199,7 +205,7 @@ async function saveState() {
         })
       };
       const ts = Date.now();
-      await setDoc(STATE_DOC, {
+      await cloudWrite(STATE_DOC, {
         data: JSON.stringify(stateForCloud),
         updatedAt: ts,
         clientId: window._clientId
@@ -340,7 +346,60 @@ const SLOT_BY_ITEM = {
   "herramientas-herrero": "other", "carta-gremio": "other",
 };
 
-const ITEM_DATABASE_2014 = [
+// ══════════════════════════════════════════════════════════════════
+// EQUIPO — Manual del Jugador 2024 (capitulo 6). Pesos en lb (la app los guarda asi),
+// precios en PO. Alcances en metros, como en el libro en espanol.
+// ══════════════════════════════════════════════════════════════════
+const PHB_2024 = "Manual del Jugador 2024";
+// Armas: [id, nombre, dano, propiedades, maestria, peso lb, precio PO]
+const WEAPONS_2024 = [
+  // Cuerpo a cuerpo sencillas
+  ["baston", "Bastón", "1d6 contundente", "Versátil (1d8)", "Derribar", 4, 0.2],
+  ["daga", "Daga", "1d4 perforante", "Arrojadiza (alcance 6/18), ligera, sutil", "Mellar", 1, 2],
+  ["garrote", "Garrote", "1d4 contundente", "Ligero", "Ralentizar", 2, 0.1],
+  ["garrote-grande", "Garrote grande", "1d8 contundente", "A dos manos", "Empujar", 10, 0.2],
+  ["hacha-mano", "Hacha de mano", "1d6 cortante", "Arrojadiza (alcance 6/18), ligera", "Molestar", 2, 5],
+  ["hoz", "Hoz", "1d4 cortante", "Ligera", "Mellar", 2, 1],
+  ["jabalina", "Jabalina", "1d6 perforante", "Arrojadiza (alcance 9/36)", "Ralentizar", 2, 0.5],
+  ["lanza", "Lanza", "1d6 perforante", "Arrojadiza (alcance 6/18), versátil (1d8)", "Debilitar", 3, 1],
+  ["martillo-ligero", "Martillo ligero", "1d4 contundente", "Arrojadizo (alcance 6/18), ligero", "Mellar", 2, 2],
+  ["maza", "Maza", "1d6 contundente", "", "Debilitar", 4, 5],
+  // A distancia sencillas
+  ["arco-corto", "Arco corto", "1d6 perforante", "A dos manos, munición (alcance 24/96; flecha)", "Molestar", 2, 25],
+  ["ballesta-ligera", "Ballesta ligera", "1d8 perforante", "A dos manos, munición (alcance 24/96; virote), recarga", "Ralentizar", 5, 25],
+  ["dardo", "Dardo", "1d4 perforante", "Arrojadizo (alcance 6/18), sutil", "Molestar", 0.25, 0.05],
+  ["honda", "Honda", "1d4 contundente", "Munición (alcance 9/36; proyectil)", "Ralentizar", 0, 0.1],
+  // Cuerpo a cuerpo marciales
+  ["alabarda", "Alabarda", "1d10 cortante", "A dos manos, gran alcance, pesada", "Hender", 6, 20],
+  ["cimitarra", "Cimitarra", "1d6 cortante", "Ligera, sutil", "Mellar", 3, 25],
+  ["espada-corta", "Espada corta", "1d6 perforante", "Ligera, sutil", "Molestar", 2, 10],
+  ["espada-larga", "Espada larga", "1d8 cortante", "Versátil (1d10)", "Debilitar", 3, 15],
+  ["espadon", "Espadón", "2d6 cortante", "A dos manos, pesado", "Rozar", 6, 50],
+  ["estoque", "Estoque", "1d8 perforante", "Sutil", "Molestar", 2, 25],
+  ["guja", "Guja", "1d10 cortante", "A dos manos, gran alcance, pesada", "Rozar", 6, 20],
+  ["gran-hacha", "Hacha a dos manos", "1d12 cortante", "A dos manos, pesada", "Hender", 7, 30],
+  ["hacha-guerra", "Hacha de guerra", "1d8 cortante", "Versátil (1d10)", "Derribar", 4, 10],
+  ["lanza-caballeria", "Lanza de caballería", "1d10 perforante", "A dos manos (salvo montado), gran alcance, pesada", "Derribar", 6, 10],
+  ["latigo", "Látigo", "1d4 cortante", "Gran alcance, sutil", "Ralentizar", 3, 2],
+  ["lucero-alba", "Lucero del alba", "1d8 perforante", "", "Debilitar", 4, 15],
+  ["flagelo", "Mangual", "1d8 contundente", "", "Debilitar", 2, 10],
+  ["martillo-guerra", "Martillo de guerra", "1d8 contundente", "Versátil (1d10)", "Empujar", 5, 15],
+  ["maza-dos-manos", "Maza a dos manos", "2d6 contundente", "A dos manos, pesada", "Derribar", 10, 10],
+  ["pica", "Pica", "1d10 perforante", "A dos manos, gran alcance, pesada", "Empujar", 18, 5],
+  ["pico-guerra", "Pico de guerra", "1d8 perforante", "Versátil (1d10)", "Debilitar", 2, 5],
+  ["tridente", "Tridente", "1d8 perforante", "Arrojadizo (alcance 6/18), versátil (1d10)", "Derribar", 4, 5],
+  // A distancia marciales
+  ["arco-largo", "Arco largo", "1d8 perforante", "A dos manos, munición (alcance 45/180; flecha), pesado", "Ralentizar", 2, 50],
+  ["ballesta-mano", "Ballesta de mano", "1d6 perforante", "Ligera, munición (alcance 9/36; virote), recarga", "Molestar", 3, 75],
+  ["ballesta-pesada", "Ballesta pesada", "1d10 perforante", "A dos manos, munición (alcance 30/120; virote), pesada, recarga", "Empujar", 18, 50],
+  ["cerbatana", "Cerbatana", "1 perforante", "Munición (alcance 7,5/30; dardo), recarga", "Molestar", 1, 10],
+  ["mosquete", "Mosquete", "1d12 perforante", "A dos manos, munición (alcance 12/36; bala), recarga", "Ralentizar", 10, 500],
+  ["pistola", "Pistola", "1d10 perforante", "Munición (alcance 9/27; bala), recarga", "Molestar", 3, 250],
+];
+const WEAPON_ITEMS_2024 = WEAPONS_2024.map(([id, name, damage, props, mastery, lb, po]) =>
+  [id, name, "Equipo", lb, po, `${damage}.${props ? ` ${props}.` : ""} Maestría: ${mastery}.`, PHB_2024]);
+
+const ITEM_DATABASE_2024 = [
   // ══════════════════════════════════════════════════════════════════
   // LA CIUDADELA SOMBRIA — Tesoros oficiales (Cuentos del Portal Bostezante)
   // ══════════════════════════════════════════════════════════════════
@@ -348,9 +407,9 @@ const ITEM_DATABASE_2014 = [
   ['flecha-magica', 'Flecha +1', 'Equipo', 0.05, 25, '+1 a impactar y al dano. Hallada en aljaba de esqueleto. Zona 5.', 'Ciudadela Sombria'],
   ['zafiro-pequeno', 'Zafiro pequeno (10 PO)', 'Tesoro', 0.05, 10, 'Piedra preciosa azul intenso. Habia cinco en el barril de mephits. Zona 12.', 'Ciudadela Sombria'],
   ['ficha-pluma-quaal', 'Ficha de pluma de Quaal (arbol)', 'Tesoro', 0.1, 75, 'Objeto magico: invoca un arbol grande. Pertenecia a Yusdrayl. Zona 15.', 'Ciudadela Sombria'],
-  ['pergamino-abrir', 'Pergamino de abrir', 'Consumible', 0.1, 50, 'Nivel 2 arcano: abre cerraduras o desbloquea objetos cerrados magicamente. Zona 15. Nadie del grupo puede usarlo actualmente (lista de mago/hechicero/bardo). Considerar vender.', 'Ciudadela Sombria'],
-  ['pergamino-armadura-mago', 'Pergamino de armadura de mago', 'Consumible', 0.1, 50, 'Nivel 1 arcano: CA 13 + Destreza para el objetivo durante 8 horas. Zona 15. Nadie del grupo puede usarlo actualmente (lista de mago/hechicero). Considerar vender.', 'Ciudadela Sombria'],
-  ['pergamino-trepar', 'Pergamino de trepar cual aracnido', 'Consumible', 0.1, 50, 'Nivel 2 arcano: el objetivo puede escalar paredes y techos durante 1 hora. Zona 15. Nadie del grupo puede usarlo actualmente (lista de mago/hechicero/brujo). Considerar vender.', 'Ciudadela Sombria'],
+  ['pergamino-abrir', 'Pergamino de abrir', 'Consumible', 0.1, 50, 'Nivel 2 arcano: abre cerraduras o desbloquea objetos cerrados magicamente. Zona 15. Lo puede leer quien tenga Abrir en la lista de conjuros de su clase (bardo, hechicero, mago). CD 13, ataque +5.', 'Ciudadela Sombria'],
+  ['pergamino-armadura-mago', 'Pergamino de armadura de mago', 'Consumible', 0.1, 50, 'Nivel 1 arcano: CA 13 + Destreza para el objetivo durante 8 horas. Zona 15. Lo puede leer quien tenga el conjuro en la lista de su clase (hechicero, mago).', 'Ciudadela Sombria'],
+  ['pergamino-trepar', 'Pergamino de trepar cual aracnido', 'Consumible', 0.1, 50, 'Nivel 2 arcano: el objetivo puede escalar paredes y techos durante 1 hora. Zona 15. Lo puede leer quien tenga el conjuro en la lista de su clase (brujo, hechicero, mago).', 'Ciudadela Sombria'],
   ['elixir-salud', 'Elixir de salud (3 dosis)', 'Consumible', 0.5, 120, 'Cada dosis elimina: ceguera, sordera, paralisis o veneno. Zona 15.', 'Ciudadela Sombria'],
   ['figurita-jade-pequena', 'Figurita de jade de dragon (15 PO)', 'Tesoro', 0.2, 15, 'Figura menuda de jade con forma de dragon. Cuatro sobre el altar + una quinta en el pozo. Zona 21.', 'Ciudadela Sombria'],
   ['figurita-jade-grande', 'Figurita de jade de dragon (20 PO)', 'Tesoro', 0.5, 20, 'Figurita de jade mayor, en el nido de Calcryx. Zona 35.', 'Ciudadela Sombria'],
@@ -361,16 +420,16 @@ const ITEM_DATABASE_2014 = [
   ['jarra-plata-enana', 'Jarra de plata de manufactura enana (50 PO)', 'Tesoro', 1, 50, 'Jarra de plata con trabajo fino enano. Contiene vino goblin asqueroso. Zona 32.', 'Ciudadela Sombria'],
   ['anillo-karakas', 'Anillo de oro de Karakas (10 PO)', 'Tesoro', 0.1, 10, 'Anillo de oro con nombre de Karakas grabado en el dedo del explorador muerto. Zona 30.', 'Ciudadela Sombria'],
   ['piedra-preciosa-25', 'Piedra preciosa (25 PO)', 'Tesoro', 0.05, 25, 'Gema hallada entre los restos de los exploradores. Habia tres (25 PO cada una). Zona 30.', 'Ciudadela Sombria'],
-  ['pergamino-fuego-faerico', 'Pergamino de fuego faerico', 'Consumible', 0.1, 50, 'Nivel 1: rodea de luz faerica a criaturas u objetos. Da ventaja en ataques contra ellos. 1 minuto. Zona 41. Nadie del grupo puede usarlo actualmente (lista de bardo/druida/brujo). Considerar vender.', 'Ciudadela Sombria'],
-  ['pergamino-retirada', 'Pergamino de retirada expeditiva', 'Consumible', 0.1, 50, 'Nivel 1 arcano: accion adicional para correr o saltar durante 10 minutos. Zona 41. Nadie del grupo puede usarlo actualmente (lista de mago/hechicero/brujo). Considerar vender.', 'Ciudadela Sombria'],
+  ['pergamino-fuego-faerico', 'Pergamino de fuego faerico', 'Consumible', 0.1, 50, 'Nivel 1: rodea de luz faerica a criaturas u objetos. Da ventaja en ataques contra ellos. Concentracion, 1 minuto. Salvacion de Des CD 13. Zona 41. Lo puede leer quien tenga el conjuro en la lista de su clase (bardo, druida).', 'Ciudadela Sombria'],
+  ['pergamino-retirada', 'Pergamino de retirada expeditiva', 'Consumible', 0.1, 50, 'Nivel 1 arcano: accion adicional para correr o saltar durante 10 minutos. Zona 41. Lo puede leer quien tenga el conjuro en la lista de su clase (brujo, hechicero, mago).', 'Ciudadela Sombria'],
   ['estatua-agata-corellon', 'Estatua de agata de Corellon Larethian (30 PO)', 'Tesoro', 0.5, 30, 'Estatua delicada de agata que representa a la deidad elfa Corellon Larethian. Zona 42.', 'Ciudadela Sombria'],
   ['daga-ceremonial', 'Daga ceremonial (125 PO)', 'Equipo', 1, 125, 'Daga de elaboracion exquisita con decoracion ceremonial. Del sacerdote dragon.', 'Ciudadela Sombria'],
   ['anillo-plata-sacerdote', 'Anillo de plata (15 PO)', 'Tesoro', 0.1, 15, 'Anillo de plata ornamentado. Habia dos en el sarcofago del sacerdote dragon.', 'Ciudadela Sombria'],
   ['amuleto-plata-sacerdote', 'Amuleto de plata (15 PO)', 'Tesoro', 0.2, 15, 'Amuleto de plata con motivos draconicos. Hallado en el sarcofago del sacerdote dragon.', 'Ciudadela Sombria'],
-  ['pergamino-orden-imperiosa', 'Pergamino de orden imperiosa', 'Consumible', 0.1, 50, 'Nivel 1 divino: criatura objetivo obedece una orden de una sola palabra si falla salvacion de SAB CD 13. Puede usarlo Miguel Angel (clerigo) o Arthas (paladin, desde nivel 2).', 'Ciudadela Sombria'],
-  ['pergamino-curar-n2', 'Pergamino de curar heridas (nv 2)', 'Consumible', 0.1, 150, 'Nivel 2: restaura 2d8+3 PG. Del sarcofago del sacerdote dragon. Puede usarlo Miguel Angel (clerigo) o Nilux (explorador, desde nivel 2).', 'Ciudadela Sombria'],
-  ['pergamino-infligir-n2', 'Pergamino de infligir heridas (nv 2)', 'Consumible', 0.1, 150, 'Nivel 2 de contacto: inflige 4d10 de dano necrotico. Del sarcofago del sacerdote dragon. Solo Miguel Angel (clerigo) puede usarlo en el grupo.', 'Ciudadela Sombria'],
-  ['pergamino-saeta-n2', 'Pergamino de saeta guia (nv 2)', 'Consumible', 0.1, 150, 'Nivel 2: 4d6 radiante y ventaja en siguiente ataque contra el objetivo. Del sarcofago. Solo Miguel Angel (clerigo) puede usarlo en el grupo.', 'Ciudadela Sombria'],
+  ['pergamino-orden-imperiosa', 'Pergamino de orden imperiosa', 'Consumible', 0.1, 50, 'Nivel 1 divino: criatura objetivo obedece una orden de una sola palabra si falla una salvacion de Sab CD 13. Del sarcofago del sacerdote dragon. Lo puede leer quien tenga el conjuro en la lista de su clase (bardo, clerigo, paladin).', 'Ciudadela Sombria'],
+  ['pergamino-curar-n2', 'Pergamino de curar heridas (nv 2)', 'Consumible', 0.1, 150, 'Lanzado a nivel 2 (reglas 2024): restaura 4d8 + tu modificador por caracteristica de lanzamiento. Del sarcofago del sacerdote dragon. Lo puede leer quien tenga el conjuro en la lista de su clase (bardo, clerigo, druida, explorador, paladin).', 'Ciudadela Sombria'],
+  ['pergamino-infligir-n2', 'Pergamino de infligir heridas (nv 2)', 'Consumible', 0.1, 150, 'Lanzado a nivel 2 (reglas 2024): una criatura que toques hace una salvacion de Con CD 13; sufre 3d10 de dano necrotico, o la mitad si la supera. Del sarcofago del sacerdote dragon. Lo puede leer quien tenga el conjuro en la lista de su clase (clerigo).', 'Ciudadela Sombria'],
+  ['pergamino-saeta-n2', 'Pergamino de saeta guia (nv 2)', 'Consumible', 0.1, 150, 'Lanzado a nivel 2 (reglas 2024): ataque de conjuro +5; 5d6 de dano radiante y la siguiente tirada de ataque contra el objetivo tiene ventaja. Del sarcofago. Lo puede leer quien tenga el conjuro en la lista de su clase (clerigo).', 'Ciudadela Sombria'],
   ['pocion-resistencia-fuego', 'Pocion de resistencia (fuego)', 'Consumible', 0.5, 150, 'Resistencia al dano de fuego durante 1 hora. Hallada en la sala de la vela.', 'Ciudadela Sombria'],
   ['silbato-llamador-nocturno', 'Silbato Llamador Nocturno', 'Equipo', 0.1, 0, 'Silbato de cristal con nombre en enano. Objeto magico unico. Ver apendice del libro.', 'Ciudadela Sombria'],
   ['varita-enmaranar', 'Varita de enmaranar', 'Equipo', 1, 500, 'Varita magica que lanza enmaranar. Pertenecia a Belak el Paria. Infrecuente.', 'Ciudadela Sombria'],
@@ -391,230 +450,211 @@ const ITEM_DATABASE_2014 = [
   ['lingote-hierro-negro', 'Lingote de hierro negro', 'Tesoro', 5, 25, 'Hierro de alta calidad de las forjas profundas.', 'Forja de la Furia'],
 
   // ══════════════════════════════════════════════════════════════════
-  // POCIONES MAGICAS — Valores oficiales DMG (comun/infrecuente = mitad del valor base)
+  // ARMAS — Manual del Jugador 2024 (definidas arriba en WEAPONS_2024)
   // ══════════════════════════════════════════════════════════════════
-  ['pocion-curacion', 'Pocion de curacion', 'Consumible', 0.5, 50, '2d4+2 PG al beberla. Comun (50 PO).', 'General'],
-  ['pocion-curacion-mayor', 'Pocion de curacion mayor', 'Consumible', 0.5, 250, '4d4+4 PG al beberla. Infrecuente (250 PO).', 'General'],
-  ['pocion-curacion-superior', 'Pocion de curacion superior', 'Consumible', 0.5, 2500, '8d4+8 PG al beberla. Rara (2.500 PO).', 'General'],
-  ['pocion-curacion-suprema', 'Pocion de curacion suprema', 'Consumible', 0.5, 25000, '10d4+20 PG al beberla. Muy rara (25.000 PO).', 'General'],
-  ['antitonxina', 'Antitoxina (vial)', 'Consumible', 0.1, 50, 'Ventaja en tiradas de salvacion contra veneno durante 1 hora. No afecta a muertos vivientes.', 'General'],
-  ['agua-bendita', 'Agua bendita (frasco)', 'Consumible', 1, 25, '2d6 radiante a infernales y muertos vivientes. Cuesta crear: 1 h + 25 PO en plata en polvo + espacio nivel 1.', 'General'],
-  ['aceite-frasco', 'Aceite (frasco)', 'Consumible', 1, 0.1, 'Inflige 5 de fuego adicional si el objetivo recibe dano de fuego en 1 minuto. Cubre 5 pies cuadrados.', 'General'],
-  ['acido-vial', 'Acido (vial)', 'Consumible', 0.5, 25, 'Ataque a distancia improvisado: 2d6 de dano de acido si impacta.', 'General'],
-  ['veneno-basico', 'Veneno basico (vial)', 'Consumible', 0, 100, 'Aplica en arma o municion. CD 10 CON o 1d4 veneno.', 'General'],
-  ['fuego-alquimista', 'Fuego de alquimista (frasco)', 'Consumible', 1, 50, 'Ataque a distancia: 1d4 de fuego por asalto hasta extinguirlo con accion. Dura hasta ser apagado.', 'General'],
+  ...WEAPON_ITEMS_2024,
 
   // ══════════════════════════════════════════════════════════════════
-  // ARMADURAS — Precios oficiales PHB
+  // ARMADURAS — Manual del Jugador 2024
+  // Sin entrenamiento: desventaja en pruebas de d20 de Fuerza o Destreza y no puedes lanzar conjuros.
   // ══════════════════════════════════════════════════════════════════
-  ['armadura-acolchada', 'Armadura acolchada', 'Equipo', 8, 5, 'CA 11 + Des. Ligera. Desventaja en Sigilo.', 'General'],
-  ['armadura-cuero', 'Armadura de cuero', 'Equipo', 10, 10, 'CA 11 + Des. Ligera.', 'General'],
-  ['armadura-cuero-tachonado', 'Armadura de cuero tachonado', 'Equipo', 13, 45, 'CA 12 + Des. Ligera.', 'General'],
-  ['camisa-malla', 'Camisa de malla', 'Equipo', 20, 50, 'CA 13 + Des (max 2). Media.', 'General'],
-  ['cota-escamas', 'Cota de escamas', 'Equipo', 45, 50, 'CA 14 + Des (max 2). Media. Desventaja en Sigilo.', 'General'],
-  ['coraza', 'Coraza', 'Equipo', 20, 400, 'CA 14 + Des (max 2). Media.', 'General'],
-  ['media-armadura', 'Media armadura', 'Equipo', 20, 750, 'CA 15 + Des (max 2). Media. Desventaja en Sigilo.', 'General'],
-  ['pieles', 'Pieles', 'Equipo', 45, 10, 'CA 12 + Des (max 2). Media.', 'General'],
-  ['armadura-bandas', 'Armadura de bandas', 'Equipo', 55, 200, 'CA 17. Pesada. Fuerza 15. Desventaja en Sigilo.', 'General'],
-  ['cota-guarnecida', 'Cota guarnecida', 'Equipo', 40, 30, 'CA 14. Pesada. Desventaja en Sigilo.', 'General'],
-  ['cota-malla', 'Cota de malla', 'Equipo', 55, 75, 'CA 16. Pesada. Fuerza 13. Desventaja en Sigilo.', 'General'],
-  ['armadura-placas', 'Armadura de placas', 'Equipo', 65, 1500, 'CA 18. Pesada. Fuerza 15. Desventaja en Sigilo.', 'General'],
-  ['escudo', 'Escudo', 'Equipo', 6, 10, '+2 CA mientras lo empunas. Requiere una mano.', 'General'],
-
-  // ══════════════════════════════════════════════════════════════════
-  // ARMAS SENCILLAS CUERPO A CUERPO — Precios oficiales PHB
-  // ══════════════════════════════════════════════════════════════════
-  ['baston', 'Baston', 'Equipo', 4, 0.2, '1d6 contundente. Versatil (1d8). 2 PP.', 'General'],
-  ['daga', 'Daga', 'Equipo', 1, 2, '1d4 perforante. Arrojadiza (6/18 m), ligera, sutil.', 'General'],
-  ['garrote', 'Garrote', 'Equipo', 2, 0.1, '1d4 contundente. Ligero. 1 PP.', 'General'],
-  ['garrote-grande', 'Garrote grande', 'Equipo', 10, 0.2, '1d8 contundente. A dos manos. 2 PP.', 'General'],
-  ['hacha-mano', 'Hacha de mano', 'Equipo', 2, 5, '1d6 cortante. Arrojadiza (6/18 m), ligera.', 'General'],
-  ['hoz', 'Hoz', 'Equipo', 2, 1, '1d4 cortante. Ligera.', 'General'],
-  ['jabalina', 'Jabalina', 'Equipo', 2, 0.5, '1d6 perforante. Arrojadiza (9/36 m). 5 PP.', 'General'],
-  ['lanza', 'Lanza', 'Equipo', 3, 1, '1d6 perforante. Arrojadiza (6/18 m), versatil (1d8).', 'General'],
-  ['martillo-ligero', 'Martillo ligero', 'Equipo', 2, 2, '1d4 contundente. Arrojadizo (6/18 m), ligero.', 'General'],
-  ['maza', 'Maza', 'Equipo', 4, 5, '1d6 contundente.', 'General'],
-
-  // ARMAS SENCILLAS A DISTANCIA
-  ['arco-corto', 'Arco corto', 'Equipo', 2, 25, '1d6 perforante. Municion (24/96 m), a dos manos.', 'General'],
-  ['ballesta-ligera', 'Ballesta ligera', 'Equipo', 5, 25, '1d8 perforante. Municion (24/96 m), a dos manos, recarga.', 'General'],
-  ['dardo', 'Dardo', 'Equipo', 0.25, 0.05, '1d4 perforante. Arrojadizo (6/18 m), sutil. 5 PE cada uno.', 'General'],
-  ['honda', 'Honda', 'Equipo', 0, 0.1, '1d4 contundente. Municion (9/36 m). 1 PP.', 'General'],
-
-  // ARMAS MARCIALES CUERPO A CUERPO
-  ['alabarda', 'Alabarda', 'Equipo', 6, 20, '1d10 cortante. A dos manos, gran alcance, pesada.', 'General'],
-  ['cimitarra', 'Cimitarra', 'Equipo', 3, 25, '1d6 cortante. Ligera, sutil.', 'General'],
-  ['espada-corta', 'Espada corta', 'Equipo', 2, 10, '1d6 perforante. Ligera, sutil.', 'General'],
-  ['espada-larga', 'Espada larga', 'Equipo', 3, 15, '1d8 cortante. Versatil (1d10).', 'General'],
-  ['espadon', 'Espadon', 'Equipo', 6, 50, '2d6 cortante. A dos manos, pesada.', 'General'],
-  ['estoque', 'Estoque', 'Equipo', 2, 25, '1d8 perforante. Sutil.', 'General'],
-  ['flagelo', 'Flagelo', 'Equipo', 2, 10, '1d8 contundente.', 'General'],
-  ['guja', 'Guja', 'Equipo', 6, 20, '1d10 cortante. A dos manos, gran alcance, pesada.', 'General'],
-  ['hacha-dos-manos', 'Hacha a dos manos', 'Equipo', 7, 30, '1d12 cortante. A dos manos, pesada.', 'General'],
-  ['hacha-guerra', 'Hacha de guerra', 'Equipo', 4, 10, '1d8 cortante. Versatil (1d10).', 'General'],
-  ['lanza-caballeria', 'Lanza de caballeria', 'Equipo', 6, 10, '1d12 perforante. Gran alcance, especial. Desventaja a 1.5 m o sin montura.', 'General'],
-  ['latigo', 'Latigo', 'Equipo', 3, 2, '1d4 cortante. Gran alcance, sutil.', 'General'],
-  ['lucero-alba', 'Lucero del alba', 'Equipo', 4, 15, '1d8 perforante.', 'General'],
-  ['martillo-guerra', 'Martillo de guerra', 'Equipo', 2, 15, '1d8 contundente. Versatil (1d10).', 'General'],
-  ['maza-dos-manos', 'Maza a dos manos', 'Equipo', 10, 10, '2d6 contundente. A dos manos, pesada.', 'General'],
-  ['pica', 'Pica', 'Equipo', 18, 5, '1d10 perforante. A dos manos, gran alcance, pesada.', 'General'],
-  ['pico-guerra', 'Pico de guerra', 'Equipo', 2, 5, '1d8 perforante.', 'General'],
-  ['tridente', 'Tridente', 'Equipo', 4, 5, '1d6 perforante. Arrojadizo (6/18 m), versatil (1d8).', 'General'],
-  ['red', 'Red', 'Equipo', 3, 1, 'Especial: atrapa criaturas de tamano Grande o menor. Arrojadiza (1.5/4.5 m). 1 PO.', 'General'],
-
-  // ARMAS MARCIALES A DISTANCIA
-  ['arco-largo', 'Arco largo', 'Equipo', 2, 50, '1d8 perforante. Municion (45/180 m), a dos manos, pesado.', 'General'],
-  ['ballesta-mano', 'Ballesta de mano', 'Equipo', 3, 75, '1d6 perforante. Ligera, municion (9/36 m), recarga.', 'General'],
-  ['ballesta-pesada', 'Ballesta pesada', 'Equipo', 18, 50, '1d10 perforante. A dos manos, municion (30/120 m), pesada, recarga.', 'General'],
-  ['cerbatana', 'Cerbatana', 'Equipo', 1, 10, '1 perforante. Municion (7.5/30 m), recarga.', 'General'],
+  ['armadura-acolchada', 'Armadura acolchada', 'Equipo', 8, 5, 'Armadura ligera. CA 11 + mod. por Des. Desventaja en Sigilo. 1 minuto para ponerla o quitarla.', PHB_2024],
+  ['armadura-cuero', 'Armadura de cuero', 'Equipo', 10, 10, 'Armadura ligera. CA 11 + mod. por Des. 1 minuto para ponerla o quitarla.', PHB_2024],
+  ['cuero-tachonado', 'Armadura de cuero tachonado', 'Equipo', 13, 45, 'Armadura ligera. CA 12 + mod. por Des. 1 minuto para ponerla o quitarla.', PHB_2024],
+  ['pieles', 'Armadura de pieles', 'Equipo', 12, 10, 'Armadura media. CA 12 + mod. por Des (máx. 2). 5 minutos para ponerla, 1 para quitarla.', PHB_2024],
+  ['camisa-malla', 'Camisa de malla', 'Equipo', 20, 50, 'Armadura media. CA 13 + mod. por Des (máx. 2). 5 minutos para ponerla, 1 para quitarla.', PHB_2024],
+  ['cota-escamas', 'Cota de escamas', 'Equipo', 45, 50, 'Armadura media. CA 14 + mod. por Des (máx. 2). Desventaja en Sigilo. 5 minutos para ponerla, 1 para quitarla.', PHB_2024],
+  ['coraza', 'Coraza', 'Equipo', 20, 400, 'Armadura media. CA 14 + mod. por Des (máx. 2). 5 minutos para ponerla, 1 para quitarla.', PHB_2024],
+  ['media-armadura', 'Media armadura', 'Equipo', 40, 750, 'Armadura media. CA 15 + mod. por Des (máx. 2). Desventaja en Sigilo. 5 minutos para ponerla, 1 para quitarla.', PHB_2024],
+  ['cota-guarnecida', 'Cota guarnecida', 'Equipo', 40, 30, 'Armadura pesada. CA 14. Desventaja en Sigilo. 10 minutos para ponerla, 5 para quitarla.', PHB_2024],
+  ['cota-malla', 'Cota de malla', 'Equipo', 55, 75, 'Armadura pesada. CA 16. Fuerza 13 (si no, -3 m de velocidad). Desventaja en Sigilo. 10 minutos para ponerla, 5 para quitarla.', PHB_2024],
+  ['armadura-bandas', 'Armadura de bandas', 'Equipo', 60, 200, 'Armadura pesada. CA 17. Fuerza 15 (si no, -3 m de velocidad). Desventaja en Sigilo. 10 minutos para ponerla, 5 para quitarla.', PHB_2024],
+  ['armadura-placas', 'Armadura de placas', 'Equipo', 65, 1500, 'Armadura pesada. CA 18. Fuerza 15 (si no, -3 m de velocidad). Desventaja en Sigilo. 10 minutos para ponerla, 5 para quitarla.', PHB_2024],
+  ['escudo', 'Escudo', 'Equipo', 6, 10, '+2 a la CA. Ponerlo o quitarlo: accion de utilizar. Requiere entrenamiento con escudos.', PHB_2024],
 
   // ══════════════════════════════════════════════════════════════════
-  // EQUIPO DE AVENTUREROS — Precios oficiales PHB
+  // MUNICION — Manual del Jugador 2024
   // ══════════════════════════════════════════════════════════════════
-  ['abrojos', 'Abrojos (bolsa)', 'Consumible', 2, 1, 'Cubre 3x3 m. CD 15 DES o 1 perforante y velocidad -3 m hasta recuperar 1 PG. 1 PO.', 'General'],
-  ['aljaba', 'Aljaba', 'Utilidad', 1, 1, 'Contiene hasta 20 flechas.', 'General'],
-  ['anillo-sellar', 'Anillo de sellar', 'Utilidad', 0, 5, 'Sello personal para lacrar documentos. 5 PO.', 'General'],
-  ['ariete-portatil', 'Ariete portatil', 'Utilidad', 35, 4, '+4 en pruebas de Fuerza para echar puertas abajo. Ventaja si un aliado ayuda.', 'General'],
-  ['balanza-mercader', 'Balanza de mercader', 'Utilidad', 3, 5, 'Pesa objetos hasta 5 lb. Util para valorar mercancias.', 'General'],
-  ['bolas-metal', 'Bolas de metal (bolsa)', 'Consumible', 2, 1, 'Cubre 3x3 m. CD 10 DES o derribado. A media velocidad no hay tirada.', 'General'],
-  ['bolsa', 'Bolsa', 'Utilidad', 0.5, 0.5, 'Contiene hasta 20 balas de honda o 50 dardos. 5 PP.', 'General'],
-  ['botella-cristal', 'Botella de cristal', 'Utilidad', 2, 2, 'Contenedor de vidrio de calidad. 2 PO.', 'General'],
-  ['cadena', 'Cadena (3 m)', 'Utilidad', 10, 5, 'CD 20 de Fuerza para romper. 5 PO.', 'General'],
-  ['campana', 'Campana', 'Utilidad', 0, 1, 'Campana simple de metal. 1 PO.', 'General'],
-  ['candelabro', 'Candelabro', 'Utilidad', 1, 5, 'Sostiene velas. 5 PP.', 'General'],
-  ['cantimplora', 'Cantimplora', 'Utilidad', 5, 0.2, 'Capacidad 4 litros de liquido. 2 PP.', 'General'],
-  ['catalejo', 'Catalejo', 'Utilidad', 1, 1000, 'Objetos a distancia parecen 2 veces mas cercanos. 1.000 PO.', 'General'],
-  ['cerradura', 'Cerradura', 'Utilidad', 1, 10, 'CD 15 con herramientas de ladron para abrir sin llave.', 'General'],
-  ['cesta', 'Cesta', 'Utilidad', 2, 0.4, 'Contenedor de mimbre. 4 PP.', 'General'],
-  ['cofre', 'Cofre', 'Utilidad', 25, 5, 'Contenedor de madera y metal. 5 PO.', 'General'],
-  ['cuerda-canamo', 'Cuerda de canamo (50 pies)', 'Consumible', 0.2, 1, 'Aguanta 1.000 lb. Se gasta con el uso. 1 PO.', 'General'],
-  ['cuerda-seda', 'Cuerda de seda (50 pies)', 'Consumible', 0.1, 10, 'Aguanta 750 lb. Mas ligera. 10 PO.', 'General'],
-  ['cubo', 'Cubo', 'Utilidad', 2, 0.5, 'Cubo de metal o madera. 5 PP.', 'General'],
-  ['escalera', 'Escalera (3 m)', 'Utilidad', 25, 0.1, 'Escalera de madera de 10 pies (3 m). 1 PP.', 'General'],
-  ['espejo-acero', 'Espejo de acero', 'Utilidad', 0.5, 5, 'Ver alrededor de esquinas o en oscuridad con luz. 5 PO.', 'General'],
-  ['esposas', 'Esposas', 'Utilidad', 6, 2, 'CD 20 de Des con herramientas de ladron para escapar. CD 20 FUE para romper. 2 PO.', 'General'],
-  ['estuche-mapa', 'Estuche para mapa o pergamino', 'Utilidad', 1, 1, 'Tubo cilindrco de cuero para proteger documentos. 1 PO.', 'General'],
-  ['garfio-escalada', 'Garfio de escalada', 'Utilidad', 4, 2, 'Gancho de hierro para asegurar cuerda a salientes. 2 PO.', 'General'],
-  ['jabon', 'Jabon', 'Consumible', 0, 0.02, 'Barra de jabon. 2 PE.', 'General'],
-  ['lampara', 'Lampara', 'Utilidad', 1, 0.5, 'Ilumina 4.5 m de luz brillante y 9 m de tenue. 1 hora por frasco de aceite. 5 PP.', 'General'],
-  ['linterna-ojo-buey', 'Linterna de ojo de buey', 'Utilidad', 2, 10, 'Cono de 18 m de luz brillante y 18 m de tenue. 6 horas por frasco de aceite. 10 PO.', 'General'],
-  ['linterna-sorda', 'Linterna sorda', 'Utilidad', 2, 5, 'Esfera de 6 m de luz brillante y 6 m de tenue. 6 horas por frasco de aceite. 5 PO.', 'General'],
-  ['lupa', 'Lupa', 'Utilidad', 0, 100, 'Ventaja en pruebas de Percepcion o Historia para examinar objetos pequenos. 100 PO.', 'General'],
-  ['manta', 'Manta', 'Utilidad', 3, 0.5, 'Manta de lana gruesa. 5 PP.', 'General'],
-  ['martillo', 'Martillo', 'Utilidad', 3, 1, 'Clava pitones y realiza reparaciones basicas. 1 PO.', 'General'],
-  ['mazo', 'Mazo (herramienta)', 'Utilidad', 10, 2, 'Martillo grande de madera. 2 PO.', 'General'],
-  ['mochila', 'Mochila', 'Utilidad', 5, 2, 'Capacidad: 30 lb o 0.03 m3. 2 PO.', 'General'],
-  ['odre', 'Odre', 'Utilidad', 5, 0.2, 'Capacidad: 4 litros. 2 PP.', 'General'],
-  ['olla-hierro', 'Olla de hierro', 'Utilidad', 10, 1, 'Para cocinar. 1 PO.', 'General'],
-  ['pala', 'Pala', 'Utilidad', 5, 2, 'Para cavar. 2 PO.', 'General'],
-  ['palanqueta', 'Palanqueta', 'Utilidad', 5, 2, 'Ventaja en pruebas de Fuerza para abrir objetos. 2 PO.', 'General'],
-  ['papel-hoja', 'Papel (hoja)', 'Utilidad', 0, 0.2, 'Hoja de papel de calidad. 2 PP.', 'General'],
-  ['perfume-vial', 'Perfume (vial)', 'Utilidad', 0, 5, 'Fragancia de calidad en vial pequeno. 5 PO.', 'General'],
-  ['pergamino-hoja', 'Pergamino (hoja)', 'Utilidad', 0, 0.1, 'Hoja de pergamino para escribir. 1 PP.', 'General'],
-  ['petate', 'Petate', 'Utilidad', 7, 0.1, 'Para descanso. Necesario para descanso largo en la naturaleza. 1 PP.', 'General'],
-  ['pico-minero', 'Pico de minero', 'Utilidad', 10, 2, 'Para excavar roca. 2 PO.', 'General'],
-  ['piedra-afilar', 'Piedra de afilar', 'Utilidad', 1, 0.01, 'Afila armas metalicas. 1 PE.', 'General'],
-  ['pinchos-hierro', 'Pinchos de hierro (10)', 'Utilidad', 5, 1, 'Para bloquear puertas o asegurar objetos. 1 PO.', 'General'],
-  ['piton', 'Piton', 'Consumible', 0.25, 0.05, 'Clavo de hierro para asegurar cuerda. 5 PE.', 'General'],
-  ['pluma-escribir', 'Pluma (para escribir)', 'Utilidad', 0, 0.02, 'Pluma de ave para escritura. 2 PE.', 'General'],
-  ['polipasto', 'Polipasto', 'Utilidad', 10, 1, 'Polea para izar cargas pesadas. 1 PO.', 'General'],
-  ['raciones', 'Raciones (1 dia)', 'Consumible', 2, 0.5, 'Comida seca para un dia de viaje. 5 PP.', 'General'],
-  ['reloj-arena', 'Reloj de arena', 'Utilidad', 1, 25, 'Mide intervalos de tiempo de 1 hora. 25 PO.', 'General'],
-  ['ropas-comunes', 'Ropas comunes', 'Equipo', 3, 0.5, 'Vestimenta cotidiana sencilla. 5 PP.', 'General'],
-  ['ropas-calidad', 'Ropas de calidad', 'Equipo', 6, 15, 'Ropa de buena confeccion para eventos formales. 15 PO.', 'General'],
-  ['ropas-viaje', 'Ropas de viaje', 'Equipo', 4, 2, 'Ropa resistente y comoda para el camino. 2 PO.', 'General'],
-  ['ropas-disfraz', 'Ropas de disfraz', 'Equipo', 3, 1, 'Ropa variada para crear disfraces. 1 PO.', 'General'],
-  ['saco', 'Saco', 'Utilidad', 0.5, 0.01, 'Saco de tela o cuero. 1 PE.', 'General'],
-  ['saquito-componentes', 'Saquito de componentes', 'Utilidad', 2, 25, 'Bolsa con materiales para lanzar conjuros. 25 PO.', 'General'],
-  ['silbato-supervivencia', 'Silbato de supervivencia', 'Utilidad', 0, 0.05, 'Silbato de metal audible a gran distancia. 5 PE.', 'General'],
-  ['tienda-dos-personas', 'Tienda para dos personas', 'Utilidad', 20, 2, 'Refugio portatil para dos. 2 PO.', 'General'],
-  ['tinta-botella', 'Tinta (botella de 1 onza)', 'Utilidad', 0, 10, 'Tinta negra de calidad. 10 PO.', 'General'],
-  ['tiza', 'Tiza (1 trozo)', 'Utilidad', 0, 0.01, 'Marca paredes y suelos. 1 PE.', 'General'],
-  ['trampa-caza', 'Trampa para cazar', 'Utilidad', 25, 5, 'Inmoviliza criaturas que la pisen. CD 13 FUE para escapar. 5 PO.', 'General'],
-  ['tunica', 'Tunica', 'Equipo', 4, 0.1, 'Prenda simple de una pieza. 1 PO.', 'General'],
-  ['utensilios-cocina', 'Utensilios de cocina', 'Utilidad', 8, 0.2, 'Olla, platos, cubiertos y utensilios basicos. 2 PP.', 'General'],
-  ['utiles-escalada', 'Utiles de escalada', 'Utilidad', 12, 25, 'Garfio, pitones y correas. Ventaja en trepar, descanso en pared. 25 PO.', 'General'],
-  ['utiles-sanador', 'Utiles de sanador', 'Utilidad', 3, 5, 'Estabiliza criaturas a 0 PG como accion. 10 usos. 5 PO.', 'General'],
-  ['vara', 'Vara (3 m)', 'Utilidad', 7, 0.05, 'Palo largo de 10 pies (3 m). 5 PE.', 'General'],
-  ['vela', 'Vela', 'Consumible', 0, 0.01, 'Luz tenue 1.5 m. Dura 1 hora. 1 PE.', 'General'],
-  ['vial', 'Vial', 'Utilidad', 0, 1, 'Pequeno contenedor de vidrio hermetico. 1 PO.', 'General'],
-  ['yesquero', 'Yesquero', 'Utilidad', 1, 0.5, 'Encender fuego en 1 accion (o 1 min si falla). 5 PP.', 'General'],
-
-  // Municion
-  ['flechas', 'Flechas (20)', 'Consumible', 0.05, 1, 'Municion para arco corto o largo. 1 PO por 20.', 'General'],
-  ['virotes', 'Virotes de ballesta (20)', 'Consumible', 1.5, 1, 'Municion para ballesta. 1 PO por 20.', 'General'],
-  ['balas-honda', 'Balas de honda (20)', 'Consumible', 1.5, 0.04, 'Municion para honda. 4 PE por 20.', 'General'],
-  ['dardos-cerbatana', 'Dardos de cerbatana (50)', 'Consumible', 1, 1, 'Municion para cerbatana. 1 PO por 50.', 'General'],
-
-  // Canalizadores arcanos (PHB)
-  ['cristal-arcano', 'Cristal (canalizador arcano)', 'Equipo', 1, 10, 'Canalizador arcano para conjuros. 10 PO.', 'General'],
-  ['baston-arcano', 'Baston (canalizador arcano)', 'Equipo', 4, 5, 'Canalizador arcano de baston. 5 PO.', 'General'],
-  ['orbe-arcano', 'Orbe (canalizador arcano)', 'Equipo', 3, 20, 'Canalizador arcano de orbe. 20 PO.', 'General'],
-  ['vara-arcana', 'Vara (canalizador arcano)', 'Equipo', 0, 10, 'Canalizador arcano de vara. 10 PO.', 'General'],
-  ['varita-arcana', 'Varita (canalizador arcano)', 'Equipo', 0, 10, 'Canalizador arcano de varita. 10 PO.', 'General'],
-  ['simbolo-sagrado-amuleto', 'Simbolo sagrado (amuleto)', 'Equipo', 1, 5, 'Foco para conjuros divinos. 5 PO.', 'General'],
-  ['simbolo-sagrado-emblema', 'Simbolo sagrado (emblema)', 'Equipo', 0, 5, 'Simbolo divino sobre escudo o armadura. 5 PO.', 'General'],
-  ['relicario', 'Relicario (simbolo sagrado)', 'Equipo', 2, 5, 'Pequena caja con icono sagrado. 5 PO.', 'General'],
-  ['libro-conjuros', 'Libro de conjuros', 'Utilidad', 3, 50, '6 conjuros de nivel 1 al inicio. Necesario para el mago. 50 PO.', 'General'],
+  ['flecha', 'Flecha', 'Consumible', 0.05, 0.05, 'Municion para arco. Se venden 20 por 1 PO (la aljaba se compra aparte). Tras el combate recuperas la mitad de las usadas.', PHB_2024],
+  ['virote', 'Virote', 'Consumible', 0.075, 0.05, 'Municion para ballesta. Se venden 20 por 1 PO (el estuche se compra aparte). Tras el combate recuperas la mitad de los usados.', PHB_2024],
+  ['balas-honda', 'Proyectiles de honda (20)', 'Consumible', 1.5, 0.04, 'Municion para honda. Se guardan en una bolsa.', PHB_2024],
+  ['dardos-cerbatana', 'Dardos de cerbatana (50)', 'Consumible', 1, 1, 'Municion para cerbatana. Se guardan en una bolsa.', PHB_2024],
+  ['balas-arma-fuego', 'Balas de arma de fuego (10)', 'Consumible', 2, 3, 'Municion para mosquete o pistola. Se guardan en una bolsa.', PHB_2024],
 
   // ══════════════════════════════════════════════════════════════════
-  // HERRAMIENTAS — Precios oficiales PHB
+  // EQUIPO DE AVENTUREROS — Manual del Jugador 2024
   // ══════════════════════════════════════════════════════════════════
-  ['herr-albanil', 'Herramientas de albanil', 'Utilidad', 8, 10, 'Para trabajo con piedra y mortero. 10 PO.', 'General'],
-  ['herr-alfarero', 'Herramientas de alfarero', 'Utilidad', 3, 10, 'Para trabajo con arcilla y ceramica. 10 PO.', 'General'],
-  ['herr-carpintero', 'Herramientas de carpintero', 'Utilidad', 6, 8, 'Para trabajo con madera. 8 PO.', 'General'],
-  ['herr-cartografo', 'Herramientas de cartografo', 'Utilidad', 6, 15, 'Para crear y leer mapas. 15 PO.', 'General'],
-  ['herr-curtidor', 'Herramientas de curtidor', 'Utilidad', 5, 5, 'Para trabajo con cuero y pieles. 5 PO.', 'General'],
-  ['herr-ebanista', 'Herramientas de ebanista', 'Utilidad', 5, 1, 'Para trabajo con madera fina. 1 PO.', 'General'],
-  ['herr-herrero', 'Herramientas de herrero', 'Utilidad', 8, 20, 'Para trabajo con metales. 20 PO.', 'General'],
-  ['herr-joyero', 'Herramientas de joyero', 'Utilidad', 2, 25, 'Para trabajo con gemas y metales preciosos. 25 PO.', 'General'],
-  ['herr-manitas', 'Herramientas de manitas', 'Utilidad', 10, 50, 'Para reparaciones de todo tipo. 50 PO.', 'General'],
-  ['herr-soplador', 'Herramientas de soplador de vidrio', 'Utilidad', 5, 30, 'Para trabajo con vidrio. 30 PO.', 'General'],
-  ['herr-tejedor', 'Herramientas de tejedor', 'Utilidad', 5, 1, 'Para tejer telas y prendas. 1 PO.', 'General'],
-  ['herr-zapatero', 'Herramientas de zapatero', 'Utilidad', 5, 5, 'Para trabajo con calzado y cuero. 5 PO.', 'General'],
-  ['suministros-alquimista', 'Suministros de alquimista', 'Utilidad', 8, 50, 'Para crear pociones y acidos. 50 PO.', 'General'],
-  ['suministros-caligrafos', 'Suministros de calígrafos', 'Utilidad', 5, 10, 'Para escritura ornamental y documentos. 10 PO.', 'General'],
-  ['suministros-cervecero', 'Suministros de cervecero', 'Utilidad', 9, 20, 'Para elaborar bebidas fermentadas. 20 PO.', 'General'],
-  ['suministros-pintor', 'Suministros de pintor', 'Utilidad', 5, 10, 'Para pintar y crear obras de arte. 10 PO.', 'General'],
-  ['utiles-cocinero', 'Utiles de cocinero', 'Utilidad', 8, 1, 'Para preparar comida de calidad. 1 PO.', 'General'],
-  ['herr-ladron', 'Herramientas de ladron', 'Utilidad', 1, 25, 'Ganzuas y herramientas para cerraduras y trampas. 25 PO.', 'General'],
-  ['herr-navegante', 'Herramientas de navegante', 'Utilidad', 2, 25, 'Para navegar y crear rutas maritimas. 25 PO.', 'General'],
-  ['utiles-envenenador', 'Utiles de envenenador', 'Utilidad', 2, 50, 'Para crear y aplicar venenos. 50 PO.', 'General'],
-  ['utiles-herborista', 'Utiles de herborista', 'Utilidad', 3, 5, 'Para identificar y aplicar hierbas. Necesario para crear antitoxinas y pociones de curacion. 5 PO.', 'General'],
-  ['utiles-disfraz', 'Utiles para disfrazarse', 'Utilidad', 3, 25, 'Maquillaje, tinte y accesorios para disfraces. 25 PO.', 'General'],
-  ['utiles-falsificar', 'Utiles para falsificar', 'Utilidad', 5, 15, 'Materiales para falsificar documentos. 15 PO.', 'General'],
+  ['abrojos', 'Abrojos (bolsa)', 'Utilidad', 2, 1, 'Accion de utilizar: cubren un cuadrado de 1,5 m a 1,5 m o menos de ti. Quien entre por primera vez en un turno: salvacion de Des CD 15 o 1 de dano perforante y velocidad 0 hasta el inicio de su siguiente turno. Recogerlos: 10 minutos.', PHB_2024],
+  ['aceite-frasco', 'Aceite (frasco)', 'Consumible', 1, 0.1, 'Atacar: cambias un ataque por lanzarlo a 6 m; salvacion de Des (CD 8 + Des + competencia) o queda empapado y recibe 5 de fuego extra si sufre dano de fuego en 1 minuto. Verterlo cubre 1,5 m y, si se prende, arde 2 asaltos (5 de fuego). Combustible: 6 horas en lampara o linterna.', PHB_2024],
+  ['acido-vial', 'Acido (vial)', 'Consumible', 1, 25, 'Atacar: cambias un ataque por lanzarlo a una criatura u objeto a 6 m; salvacion de Des (CD 8 + Des + competencia) o 2d6 de dano de acido.', PHB_2024],
+  ['agua-bendita', 'Agua bendita (frasco)', 'Consumible', 1, 25, 'Atacar: cambias un ataque por lanzarla a una criatura a 6 m; salvacion de Des (CD 8 + Des + competencia) o 2d8 radiante si es un infernal o un muerto viviente.', PHB_2024],
+  ['aljaba', 'Aljaba', 'Utilidad', 1, 1, 'Caben hasta 20 flechas.', PHB_2024],
+  ['antitoxina', 'Antitoxina (vial)', 'Consumible', 0, 50, 'Accion adicional: al beberla tienes ventaja en las salvaciones para evitar o terminar el estado envenenado durante 1 hora.', PHB_2024],
+  ['antorcha', 'Antorcha', 'Consumible', 1, 0.01, 'Arde 1 hora: luz brillante en 6 m y tenue 6 m mas. Puedes atacar con ella como arma sencilla cuerpo a cuerpo: 1 de dano de fuego.', PHB_2024],
+  ['ariete-portatil', 'Ariete portatil', 'Utilidad', 35, 4, '+4 a la prueba de Fuerza para derribar puertas. Ventaja si otro personaje te ayuda.', PHB_2024],
+  ['barril', 'Barril', 'Utilidad', 70, 2, 'Caben 160 l de liquido o unos 120 l de mercancia seca.', PHB_2024],
+  ['bolas-metal', 'Bolas de metal (bolsa)', 'Utilidad', 2, 1, 'Accion de utilizar: cubren un cuadrado de 3 m a 3 m o menos de ti. Quien entre por primera vez en un turno: salvacion de Des CD 10 o cae derribado. Recogerlas: 10 minutos.', PHB_2024],
+  ['bolsa', 'Bolsa', 'Utilidad', 1, 0.5, 'Soporta hasta 3 kg en un volumen de 6 l.', PHB_2024],
+  ['botella-cristal', 'Botella de cristal', 'Utilidad', 2, 2, 'Caben 0,75 l de liquido.', PHB_2024],
+  ['cadena', 'Cadena', 'Utilidad', 10, 5, 'Accion de utilizar: atas a una criatura agarrada, apresada o incapacitada a 1,5 m con Fue (Atletismo) CD 13; con las piernas atadas queda apresada. Liberarse: Des (Acrobacias) CD 18. Romperla: Fue (Atletismo) CD 20.', PHB_2024],
+  ['campana', 'Campana', 'Utilidad', 0, 1, 'Accion de utilizar: suena hasta 18 m de distancia.', PHB_2024],
+  ['odre', 'Cantimplora', 'Utilidad', 5, 0.2, 'Caben 2 l de liquido (pesa 2,5 kg llena). Sin agua suficiente te arriesgas a la deshidratacion.', PHB_2024],
+  ['catalejo', 'Catalejo', 'Utilidad', 1, 1000, 'Los objetos se ven al doble de su tamano real.', PHB_2024],
+  ['cerradura', 'Cerradura', 'Utilidad', 1, 10, 'Viene con llave. Sin ella: herramientas de ladron y Des (Juego de manos) CD 15.', PHB_2024],
+  ['cesta', 'Cesta', 'Utilidad', 2, 0.4, 'Soporta hasta 20 kg en 60 l.', PHB_2024],
+  ['cofre', 'Cofre', 'Utilidad', 25, 5, 'Caben hasta 360 l de contenido.', PHB_2024],
+  ['cordel', 'Cordel', 'Utilidad', 0, 0.1, 'Mide 3 m. Atar un nudo: accion de utilizar.', PHB_2024],
+  ['cubo', 'Cubo', 'Utilidad', 2, 0.05, 'Caben 15 l.', PHB_2024],
+  ['cuerda-canamo', 'Cuerda (15 m)', 'Utilidad', 5, 1, 'Nudo: Des (Juego de manos) CD 10. Romperla: Fue (Atletismo) CD 20. Puedes atar a una criatura agarrada, apresada o incapacitada; liberarse: Des (Acrobacias) CD 15.', PHB_2024],
+  ['ropas-disfraz', 'Disfraz', 'Equipo', 4, 5, 'Ventaja en las pruebas para hacerte pasar por la persona o tipo de persona que representa.', PHB_2024],
+  ['escalera', 'Escalera (3 m)', 'Utilidad', 25, 0.1, 'Mide 3 m. Hay que trepar para subir o bajar.', PHB_2024],
+  ['espejo', 'Espejo', 'Utilidad', 0.5, 5, 'Espejito de acero: para mirar por las esquinas o reflejar la luz como senal.', PHB_2024],
+  ['esposas', 'Esposas', 'Utilidad', 6, 2, 'Accion de utilizar: esposas a una criatura Pequena o Mediana agarrada, apresada o incapacitada con Des (Juego de manos) CD 13. Desventaja en ataques; apresada si estan sujetas. Liberarse: Des CD 20. Romperlas: Fue CD 25. Con llave.', PHB_2024],
+  ['estuche-mapa', 'Estuche para mapas o pergaminos', 'Utilidad', 1, 1, 'Caben 10 hojas de papel o 5 de pergamino.', PHB_2024],
+  ['estuche-virotes', 'Estuche para virotes', 'Utilidad', 1, 1, 'Caben hasta 20 virotes.', PHB_2024],
+  ['frasco', 'Frasco', 'Utilidad', 1, 0.02, 'Caben 0,5 l de liquido.', PHB_2024],
+  ['fuego-alquimista', 'Fuego de alquimista (frasco)', 'Consumible', 1, 50, 'Atacar: cambias un ataque por lanzarlo a 6 m; salvacion de Des (CD 8 + Des + competencia) o 1d4 de fuego y empieza a arder.', PHB_2024],
+  ['garfio-escalada', 'Garfio de escalada', 'Utilidad', 4, 2, 'Accion de utilizar: lo lanzas a un saliente a 15 m o menos y se engancha con Des (Acrobacias) CD 13. Con una cuerda atada, puedes escalar.', PHB_2024],
+  ['jarro', 'Jarro', 'Utilidad', 4, 0.02, 'Caben 4 l de liquido.', PHB_2024],
+  ['lampara', 'Lampara', 'Utilidad', 1, 0.5, 'Quema aceite: luz brillante en 4,5 m y tenue 9 m mas. Un frasco dura 6 horas.', PHB_2024],
+  ['libro', 'Libro', 'Utilidad', 5, 25, 'Si es veraz y de no ficcion: +5 a las pruebas de Int (Conocimiento arcano, Historia, Naturaleza o Religion) sobre su materia.', PHB_2024],
+  ['linterna-ojo-buey', 'Linterna de ojo de buey', 'Utilidad', 2, 10, 'Quema aceite: luz brillante en un cono de 18 m y tenue 18 m mas. Un frasco dura 6 horas.', PHB_2024],
+  ['linterna-sorda', 'Linterna sorda', 'Utilidad', 2, 5, 'Quema aceite: luz brillante en 9 m y tenue 9 m mas. Accion adicional: tapada, solo luz tenue en 1,5 m. Un frasco dura 6 horas.', PHB_2024],
+  ['lupa', 'Lupa', 'Utilidad', 0, 100, 'Ventaja en pruebas para tasar o inspeccionar un objeto muy detallado. Con sol puede encender yesca en unos 5 minutos.', PHB_2024],
+  ['manta', 'Manta', 'Utilidad', 3, 0.5, 'Envuelto en ella: ventaja en salvaciones contra el frio extremo.', PHB_2024],
+  ['mapa', 'Mapa', 'Utilidad', 0, 1, 'Si es preciso: +5 a las pruebas de Sab (Supervivencia) para orientarte en el lugar que muestra.', PHB_2024],
+  ['mochila', 'Mochila', 'Utilidad', 5, 2, 'Soporta hasta 15 kg en 30 l. Tambien sirve de alforja.', PHB_2024],
+  ['olla-hierro', 'Olla de hierro', 'Utilidad', 10, 2, 'Caben 4 l.', PHB_2024],
+  ['pala', 'Pala', 'Utilidad', 5, 2, 'Con 1 hora de trabajo cavas un agujero de 1,5 m de lado.', PHB_2024],
+  ['palanca', 'Palanqueta', 'Utilidad', 5, 2, 'Ventaja en las pruebas de Fuerza en que se pueda hacer palanca.', PHB_2024],
+  ['papel-hoja', 'Papel (hoja)', 'Utilidad', 0, 0.2, 'Caben unas 250 palabras escritas a mano.', PHB_2024],
+  ['perfume-vial', 'Perfume (vial)', 'Utilidad', 0, 5, 'Vial de 120 ml. Durante 1 hora: ventaja en Car (Persuasion) para influir en un humanoide indiferente a 1,5 m.', PHB_2024],
+  ['pergamino-hoja', 'Pergamino (hoja)', 'Utilidad', 0, 0.1, 'Caben unas 250 palabras escritas a mano.', PHB_2024],
+  ['pergamino-conjuro-truco', 'Pergamino de conjuro (truco)', 'Consumible', 0, 30, 'Objeto magico. Si el truco esta en la lista de tu clase, puedes lanzarlo leyendolo, sin componentes materiales. CD 13, ataque +5. Se desintegra al usarlo.', PHB_2024],
+  ['pergamino-conjuro-n1', 'Pergamino de conjuro (nivel 1)', 'Consumible', 0, 50, 'Objeto magico. Si el conjuro esta en la lista de tu clase, puedes lanzarlo leyendolo, sin componentes materiales. CD 13, ataque +5. Se desintegra al usarlo.', PHB_2024],
+  ['petate', 'Petate', 'Utilidad', 7, 1, 'Para una criatura Pequena o Mediana. Dentro de el superas automaticamente las salvaciones contra el frio extremo.', PHB_2024],
+  ['pluma-escribir', 'Pluma', 'Utilidad', 0, 0.02, 'Para escribir o dibujar con tinta.', PHB_2024],
+  ['pocion-curacion', 'Pocion de curacion', 'Consumible', 0.5, 50, 'Objeto magico. Accion adicional: la bebes o se la das a una criatura a 1,5 m. Recupera 2d4 + 2 PG.', PHB_2024],
+  ['polipasto', 'Polipasto', 'Utilidad', 5, 1, 'Levantas hasta cuatro veces el peso que puedes levantar normalmente.', PHB_2024],
+  ['pinchos-hierro', 'Puntas de hierro (10)', 'Utilidad', 5, 1, 'Accion de utilizar: clavas una con un objeto romo para atrancar una puerta o atar una cuerda o cadena.', PHB_2024],
+  ['racion', 'Raciones (1 dia)', 'Consumible', 2, 0.5, 'Cecina, fruta seca, galletas y frutos secos para un dia. Ver Desnutricion en el glosario.', PHB_2024],
+  ['red', 'Red', 'Equipo', 3, 1, 'Atacar: cambias un ataque por lanzarla a una criatura a 4,5 m; salvacion de Des (CD 8 + Des + competencia) o queda apresada (Enorme o mayor la supera). Liberarse: accion y Fue (Atletismo) CD 10, o destruir la red (CA 10, 5 PG).', PHB_2024],
+  ['ropa-calidad', 'Ropas de calidad', 'Equipo', 6, 15, 'Telas caras y detalles elaborados. Algunos eventos y lugares solo admiten gente vestida asi.', PHB_2024],
+  ['ropa-viajero', 'Ropas de viaje', 'Equipo', 4, 2, 'Prendas resistentes para viajar por distintos entornos.', PHB_2024],
+  ['saco', 'Saco', 'Utilidad', 0.5, 0.01, 'Soporta hasta 15 kg en 30 l.', PHB_2024],
+  ['saquito-componentes', 'Saquito de componentes', 'Utilidad', 2, 25, 'Contiene todos los componentes materiales gratuitos de tus conjuros.', PHB_2024],
+  ['silbato-supervivencia', 'Silbato de supervivencia', 'Utilidad', 0, 0.05, 'Accion de utilizar: se oye a 180 m.', PHB_2024],
+  ['tienda-dos-personas', 'Tienda', 'Utilidad', 20, 2, 'Pueden dormir dos criaturas Pequenas o Medianas.', PHB_2024],
+  ['tinta-botella', 'Tinta (frasco de 30 ml)', 'Utilidad', 0, 10, 'Basta para unas 500 paginas.', PHB_2024],
+  ['trampa-caza', 'Trampa para cazar', 'Utilidad', 25, 5, 'Accion de utilizar: la colocas. Quien la pise: salvacion de Des CD 13 o 1d4 perforante y velocidad 0; queda atada a la cadena. Liberarse: Fue (Atletismo) CD 13; cada fallo hace 1 perforante.', PHB_2024],
+  ['tunica', 'Tunica', 'Equipo', 4, 1, 'Prenda vocacional o ceremonial. Algunos lugares solo admiten gente con ciertos colores o simbolos.', PHB_2024],
+  ['utiles-escalada', 'Utiles de escalada', 'Utilidad', 12, 25, 'Arnes, guantes, pitones y puntas. Accion de utilizar: te anclas; no caes mas de 7,5 m ni te alejas mas de 7,5 m del anclaje.', PHB_2024],
+  ['utiles-sanador', 'Utiles de sanador', 'Utilidad', 3, 5, '10 usos. Accion de utilizar: estabilizas a una criatura a 0 PG sin prueba de Sab (Medicina).', PHB_2024],
+  ['vara', 'Vara (3 m)', 'Utilidad', 7, 0.05, 'Tocas algo a 3 m. Ventaja en Fue (Atletismo) para saltar si te impulsas con ella.', PHB_2024],
+  ['vela', 'Vela', 'Consumible', 0, 0.01, 'Durante 1 hora: luz brillante en 1,5 m y tenue 1,5 m mas.', PHB_2024],
+  ['veneno-basico', 'Veneno basico (vial)', 'Consumible', 0, 100, 'Accion adicional: impregnas un arma o hasta 3 municiones. Con dano cortante o perforante suman 1d4 de veneno. Dura 1 minuto o hasta que haga dano.', PHB_2024],
+  ['vial', 'Vial', 'Utilidad', 0, 1, 'Caben 120 ml de liquido.', PHB_2024],
+  ['yesquero', 'Yesquero', 'Utilidad', 1, 0.5, 'Accion adicional: prende una antorcha, lampara, linterna o vela. Cualquier otro fuego: 1 minuto.', PHB_2024],
 
-  // Instrumentos musicales (PHB)
-  ['chirimia', 'Chirimia', 'Utilidad', 1, 2, 'Instrumento de viento de madera. 2 PO.', 'General'],
-  ['cuerno-musical', 'Cuerno (instrumento)', 'Utilidad', 2, 3, 'Instrumento de viento de metal. 3 PO.', 'General'],
-  ['dulcemele', 'Dulcemele', 'Utilidad', 10, 25, 'Instrumento de cuerda percutida. 25 PO.', 'General'],
-  ['flauta', 'Flauta', 'Utilidad', 1, 2, 'Instrumento de viento sencillo. 2 PO.', 'General'],
-  ['flauta-pan', 'Flauta de pan', 'Utilidad', 2, 12, 'Flauta de varios tubos. 12 PO.', 'General'],
-  ['gaita', 'Gaita', 'Utilidad', 6, 30, 'Instrumento de viento con fuelle. 30 PO.', 'General'],
-  ['laud', 'Laud', 'Utilidad', 2, 35, 'Instrumento de cuerda pulsada. 35 PO.', 'General'],
-  ['lira', 'Lira', 'Utilidad', 2, 30, 'Instrumento de cuerda. 30 PO.', 'General'],
-  ['tambor', 'Tambor', 'Utilidad', 3, 6, 'Instrumento de percusion. 6 PO.', 'General'],
-  ['viola', 'Viola', 'Utilidad', 1, 30, 'Instrumento de cuerda frotada. 30 PO.', 'General'],
+  // Paquetes de equipo
+  ['paquete-artista', 'Paquete de artista', 'Utilidad', 58.5, 40, 'Campana, cantimplora, 3 disfraces, espejo, 8 frascos de aceite, linterna de ojo de buey, mochila, petate, raciones para 9 dias y yesquero.', PHB_2024],
+  ['paquete-diplomatico', 'Paquete de diplomatico', 'Utilidad', 39, 39, 'Cofre, 2 estuches para mapas o pergaminos, 4 frascos de aceite, 5 hojas de papel, 5 de pergamino, lampara, perfume, 5 plumas, ropas de calidad, tinta y yesquero.', PHB_2024],
+  ['paquete-erudito', 'Paquete de erudito', 'Utilidad', 22, 40, '10 frascos de aceite, 10 hojas de pergamino, lampara, libro, mochila, pluma, tinta y yesquero.', PHB_2024],
+  ['paquete-explorador', 'Paquete de explorador', 'Utilidad', 55, 10, '10 antorchas, cantimplora, cuerda, 2 frascos de aceite, mochila, petate, raciones para 10 dias y yesquero.', PHB_2024],
+  ['paquete-explorador-mazmorras', 'Paquete de explorador de mazmorras', 'Utilidad', 55, 12, 'Abrojos, 10 antorchas, cantimplora, cuerda, 2 frascos de aceite, mochila, palanqueta, raciones para 10 dias y yesquero.', PHB_2024],
+  ['paquete-ladron', 'Paquete de ladron', 'Utilidad', 42, 16, 'Bolas de metal, campana, cantimplora, cuerda, 7 frascos de aceite, linterna sorda, mochila, palanqueta, raciones para 5 dias, 10 velas y yesquero.', PHB_2024],
+  ['paquete-sacerdote', 'Paquete de sacerdote', 'Utilidad', 29, 33, 'Agua bendita, lampara, manta, mochila, raciones para 7 dias, tunica y yesquero.', PHB_2024],
+
+  // Canalizadores (arcanos: brujo, hechicero, mago; druidicos: druida, explorador; sagrados: clerigo, paladin)
+  ['cristal-arcano', 'Cristal (canalizador arcano)', 'Equipo', 1, 10, 'Canalizador arcano para brujos, hechiceros y magos.', PHB_2024],
+  ['baston-arcano', 'Baston (canalizador arcano)', 'Equipo', 4, 5, 'Canalizador arcano. Tambien sirve como baston (arma).', PHB_2024],
+  ['orbe-arcano', 'Orbe (canalizador arcano)', 'Equipo', 3, 20, 'Canalizador arcano para brujos, hechiceros y magos.', PHB_2024],
+  ['vara-arcana', 'Vara (canalizador arcano)', 'Equipo', 2, 10, 'Canalizador arcano para brujos, hechiceros y magos.', PHB_2024],
+  ['varita-arcana', 'Varita (canalizador arcano)', 'Equipo', 1, 10, 'Canalizador arcano para brujos, hechiceros y magos.', PHB_2024],
+  ['rama-muerdago', 'Rama de muerdago (canalizador druidico)', 'Equipo', 0, 1, 'Canalizador druidico para druidas y exploradores.', PHB_2024],
+  ['baston-druidico', 'Baston de madera (canalizador druidico)', 'Equipo', 4, 5, 'Canalizador druidico. Tambien sirve como baston (arma).', PHB_2024],
+  ['varita-tejo', 'Varita de tejo (canalizador druidico)', 'Equipo', 1, 10, 'Canalizador druidico para druidas y exploradores.', PHB_2024],
+  ['simbolo-sagrado-amuleto', 'Simbolo sagrado (amuleto)', 'Equipo', 1, 5, 'Canalizador sagrado para clerigos y paladines. Puesto o sostenido.', PHB_2024],
+  ['simbolo-sagrado-emblema', 'Simbolo sagrado (emblema)', 'Equipo', 0, 5, 'Canalizador sagrado para clerigos y paladines. En tela o en un escudo.', PHB_2024],
+  ['relicario', 'Simbolo sagrado (relicario)', 'Equipo', 2, 5, 'Canalizador sagrado para clerigos y paladines. Se sostiene.', PHB_2024],
+  ['libro-conjuros', 'Libro de conjuros', 'Utilidad', 3, 50, 'Libro del mago con sus conjuros de mago.', PHB_2024],
 
   // ══════════════════════════════════════════════════════════════════
-  // MONTURAS Y VEHICULOS — Precios oficiales PHB
+  // POCIONES DE CURACION (objetos magicos). Beber o dar una: accion adicional.
   // ══════════════════════════════════════════════════════════════════
-  ['burro-mula', 'Burro o mula', 'Utilidad', 0, 8, 'Velocidad 12 m. Capacidad 190 kg. 8 PO.', 'General'],
-  ['caballo-guerra', 'Caballo de guerra', 'Utilidad', 0, 400, 'Velocidad 18 m. Capacidad 245 kg. 400 PO.', 'General'],
-  ['caballo-monta', 'Caballo de monta', 'Utilidad', 0, 75, 'Velocidad 18 m. Capacidad 218 kg. 75 PO.', 'General'],
-  ['caballo-tiro', 'Caballo de tiro', 'Utilidad', 0, 50, 'Velocidad 12 m. Capacidad 245 kg. 50 PO.', 'General'],
-  ['camello', 'Camello', 'Utilidad', 0, 50, 'Velocidad 15 m. Capacidad 218 kg. 50 PO.', 'General'],
-  ['elefante', 'Elefante', 'Utilidad', 0, 200, 'Velocidad 12 m. Capacidad 600 kg. 200 PO.', 'General'],
-  ['mastin', 'Mastin', 'Utilidad', 0, 25, 'Velocidad 12 m. Capacidad 88 kg. 25 PO.', 'General'],
-  ['poni', 'Poni', 'Utilidad', 0, 30, 'Velocidad 12 m. Capacidad 102 kg. 30 PO.', 'General'],
-  ['alforjas', 'Alforjas', 'Utilidad', 8, 4, 'Par de bolsas para montura. Capacidad 4.5 kg cada una. 4 PO.', 'General'],
-  ['carreta', 'Carreta', 'Utilidad', 200, 15, 'Vehiculo de 2 ruedas. Capacidad 91 kg. 15 PO.', 'General'],
-  ['carro', 'Carro', 'Utilidad', 400, 35, 'Vehiculo de 4 ruedas. Capacidad 181 kg. 35 PO.', 'General'],
-  ['carruaje', 'Carruaje', 'Utilidad', 600, 100, 'Vehiculo cerrado de 4 ruedas para pasajeros. 100 PO.', 'General'],
-  ['carro-guerra', 'Carro de guerra', 'Utilidad', 100, 250, 'Vehiculo ligero de combate. 250 PO.', 'General'],
-  ['silla-monta', 'Silla de monta', 'Utilidad', 25, 10, 'Para montar a caballo con comodidad. 10 PO.', 'General'],
-  ['silla-militar', 'Silla militar', 'Utilidad', 30, 20, 'Ventaja en pruebas para permanecer montado. 20 PO.', 'General'],
-  ['silla-exotica', 'Silla exotica', 'Utilidad', 40, 60, 'Para montar en criaturas voladoras o acuaticas. 60 PO.', 'General'],
+  ['pocion-curacion-mayor', 'Pocion de curacion mayor', 'Consumible', 0.5, 250, 'Infrecuente. Accion adicional: la bebes o se la das a una criatura a 1,5 m. Recupera 4d4 + 4 PG.', 'DMG'],
+  ['pocion-curacion-superior', 'Pocion de curacion superior', 'Consumible', 0.5, 2500, 'Rara. Accion adicional: la bebes o se la das a una criatura a 1,5 m. Recupera 8d4 + 8 PG.', 'DMG'],
+  ['pocion-curacion-suprema', 'Pocion de curacion suprema', 'Consumible', 0.5, 25000, 'Muy rara. Accion adicional: la bebes o se la das a una criatura a 1,5 m. Recupera 10d4 + 20 PG.', 'DMG'],
+
+  // ══════════════════════════════════════════════════════════════════
+  // HERRAMIENTAS — Manual del Jugador 2024. Con competencia sumas tu bonificador;
+  // si ademas eres competente en la habilidad de la prueba, tienes ventaja.
+  // ══════════════════════════════════════════════════════════════════
+  ['herr-albanil', 'Herramientas de albanil', 'Utilidad', 8, 10, 'Fuerza. Utilizar: esculpir un simbolo o un agujero en piedra (CD 10). Fabricar: polipasto.', PHB_2024],
+  ['herr-alfarero', 'Herramientas de alfarero', 'Utilidad', 3, 10, 'Inteligencia. Utilizar: saber que contuvo un objeto de ceramica en las ultimas 24 horas (CD 15). Fabricar: jarro, lampara.', PHB_2024],
+  ['herr-carpintero', 'Herramientas de carpintero', 'Utilidad', 6, 8, 'Fuerza. Utilizar: sellar o forzar una puerta o recipiente (CD 20). Fabricar: baston, garrote, garrote grande, antorcha, ariete, barril, cofre, escalera, vara.', PHB_2024],
+  ['herr-cartografo', 'Herramientas de cartografo', 'Utilidad', 6, 15, 'Sabiduria. Utilizar: dibujar un mapa de una zona pequena (CD 15). Fabricar: mapa.', PHB_2024],
+  ['herr-curtidor', 'Herramientas de curtidor', 'Utilidad', 5, 5, 'Destreza. Utilizar: anadir un diseno a un objeto de cuero (CD 10). Fabricar: honda, latigo, armaduras de cuero, cuero tachonado y pieles, aljaba, bolsa, cantimplora, estuches, mochila, pergamino.', PHB_2024],
+  ['herr-ebanista', 'Herramientas de ebanista', 'Utilidad', 5, 1, 'Destreza. Utilizar: tallar un dibujo en madera (CD 10). Fabricar: baston, garrotes, armas a distancia (salvo honda, mosquete y pistola), canalizadores arcanos y druidicos, dardos, flechas, pluma, virotes.', PHB_2024],
+  ['herr-herrero', 'Herramientas de herrero', 'Utilidad', 8, 20, 'Fuerza. Utilizar: forzar una puerta o recipiente (CD 20). Fabricar: armas cuerpo a cuerpo (salvo baston, garrotes y latigo), armaduras medias (salvo pieles) y pesadas, abrojos, bolas de metal, cadena, cubo, garfio, olla, palanqueta, puntas de hierro, proyectiles y balas.', PHB_2024],
+  ['herr-joyero', 'Herramientas de joyero', 'Utilidad', 2, 25, 'Inteligencia. Utilizar: discernir el valor de una gema (CD 15). Fabricar: canalizador arcano, simbolo sagrado.', PHB_2024],
+  ['herr-manitas', 'Herramientas de manitas', 'Utilidad', 10, 50, 'Destreza. Utilizar: montar un objeto Diminuto de chatarra que se desarma en 1 minuto (CD 20). Fabricar: mosquete, pistola, campana, cerradura, espejo, esposas, frasco, linternas, pala, silbato, trampa para cazar, yesquero.', PHB_2024],
+  ['herr-soplador', 'Herramientas de soplador de vidrio', 'Utilidad', 5, 30, 'Inteligencia. Utilizar: saber que contuvo un objeto de vidrio en las ultimas 24 horas (CD 15). Fabricar: botella de cristal, catalejo, lupa, vial.', PHB_2024],
+  ['herr-tejedor', 'Herramientas de tejedor', 'Utilidad', 5, 1, 'Destreza. Utilizar: remendar una prenda o coser un diseno Diminuto (CD 10). Fabricar: armadura acolchada, cesta, cordel, cuerda, manta, petate, red, ropas, saco, tienda, tunica.', PHB_2024],
+  ['herr-zapatero', 'Herramientas de zapatero', 'Utilidad', 5, 5, 'Destreza. Utilizar: modificar un calzado para dar ventaja en la siguiente prueba de Des (Acrobacias) de quien lo lleve (CD 10). Fabricar: utiles de escalada.', PHB_2024],
+  ['suministros-alquimista', 'Suministros de alquimista', 'Utilidad', 8, 50, 'Inteligencia. Utilizar: identificar una sustancia (CD 15) o encender un fuego (CD 15). Fabricar: aceite, acido, fuego de alquimista, papel, perfume, saquito de componentes.', PHB_2024],
+  ['suministros-caligrafos', 'Suministros de caligrafo', 'Utilidad', 5, 10, 'Destreza. Utilizar: escribir un texto con florituras imposible de falsificar (CD 15). Fabricar: pergamino de conjuro, tinta.', PHB_2024],
+  ['suministros-cervecero', 'Suministros de cervecero', 'Utilidad', 9, 20, 'Inteligencia. Utilizar: detectar bebida envenenada (CD 15) o identificar un alcohol (CD 10). Fabricar: antitoxina.', PHB_2024],
+  ['suministros-pintor', 'Suministros de pintor', 'Utilidad', 5, 10, 'Sabiduria. Utilizar: pintar una imagen reconocible de algo que hayas visto (CD 10). Fabricar: canalizador druidico, simbolo sagrado.', PHB_2024],
+  ['utiles-cocinero', 'Utiles de cocinero', 'Utilidad', 8, 1, 'Sabiduria. Utilizar: mejorar el sabor de la comida (CD 10) o detectar comida podrida o envenenada (CD 15). Fabricar: raciones.', PHB_2024],
+  ['herr-ladron', 'Herramientas de ladron', 'Utilidad', 1, 25, 'Destreza. Utilizar: forzar una cerradura (CD 15) o desarmar una trampa (CD 15).', PHB_2024],
+  ['herr-navegante', 'Herramientas de navegante', 'Utilidad', 2, 25, 'Sabiduria. Utilizar: trazar un rumbo (CD 10) o determinar tu posicion mirando las estrellas (CD 15).', PHB_2024],
+  ['utiles-envenenador', 'Utiles de envenenador', 'Utilidad', 2, 50, 'Inteligencia. Utilizar: detectar un objeto envenenado (CD 10). Fabricar: veneno basico.', PHB_2024],
+  ['utiles-herborista', 'Utiles de herborista', 'Utilidad', 3, 5, 'Inteligencia. Utilizar: identificar una planta (CD 10). Fabricar: antitoxina, pocion de curacion, utiles de sanador, vela.', PHB_2024],
+  ['utiles-disfraz', 'Utiles para disfrazarse', 'Utilidad', 3, 25, 'Carisma. Utilizar: maquillar (CD 10). Fabricar: disfraz.', PHB_2024],
+  ['utiles-falsificar', 'Utiles para falsificar', 'Utilidad', 5, 15, 'Destreza. Utilizar: imitar la letra de alguien en 10 palabras o menos (CD 15) o duplicar un sello de cera (CD 20).', PHB_2024],
+
+  // Juegos (Sabiduria. Utilizar: distinguir si alguien hace trampas (CD 10) o ganar la partida (CD 20))
+  ['ajedrez-dragon', 'Ajedrez dragon', 'Utilidad', 0, 1, 'Juego. Sabiduria. Utilizar: detectar trampas (CD 10) o ganar la partida (CD 20).', PHB_2024],
+  ['tres-dragones', 'Apuesta de los tres dragones', 'Utilidad', 0, 1, 'Juego de cartas. Sabiduria. Utilizar: detectar trampas (CD 10) o ganar la partida (CD 20).', PHB_2024],
+  ['dados', 'Dados', 'Utilidad', 0, 0.1, 'Juego. Sabiduria. Utilizar: detectar trampas (CD 10) o ganar la partida (CD 20).', PHB_2024],
+  ['naipes', 'Naipes', 'Utilidad', 0, 0.5, 'Juego. Sabiduria. Utilizar: detectar trampas (CD 10) o ganar la partida (CD 20).', PHB_2024],
+
+  // Instrumentos musicales (Carisma. Utilizar: tocar una melodia conocida (CD 10) o improvisar una cancion (CD 15))
+  ['chirimia', 'Chirimia', 'Utilidad', 1, 2, 'Instrumento de viento. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['cuerno-musical', 'Cuerno (instrumento)', 'Utilidad', 2, 3, 'Instrumento de viento. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['dulcemele', 'Dulcemele', 'Utilidad', 10, 25, 'Instrumento de cuerda percutida. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['flauta', 'Flauta', 'Utilidad', 1, 2, 'Instrumento de viento. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['flauta-pan', 'Flauta de pan', 'Utilidad', 2, 12, 'Instrumento de viento. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['gaita', 'Gaita', 'Utilidad', 6, 30, 'Instrumento de viento. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['laud', 'Laud', 'Utilidad', 2, 35, 'Instrumento de cuerda. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['lira', 'Lira', 'Utilidad', 2, 30, 'Instrumento de cuerda. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['tambor', 'Tambor', 'Utilidad', 3, 6, 'Instrumento de percusion. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+  ['viola', 'Viola', 'Utilidad', 1, 30, 'Instrumento de cuerda frotada. Carisma: melodia conocida (CD 10) o improvisar (CD 15).', PHB_2024],
+
+  // ══════════════════════════════════════════════════════════════════
+  // MONTURAS Y VEHICULOS — Manual del Jugador 2024
+  // Tirando de un vehiculo, un animal arrastra hasta 5 veces su capacidad de carga.
+  // ══════════════════════════════════════════════════════════════════
+  ['caballo-guerra', 'Caballo de guerra', 'Utilidad', 0, 400, 'Montura. Capacidad de carga 270 kg.', PHB_2024],
+  ['caballo-monta', 'Caballo de monta', 'Utilidad', 0, 75, 'Montura. Capacidad de carga 240 kg.', PHB_2024],
+  ['caballo-tiro', 'Caballo de tiro', 'Utilidad', 0, 50, 'Animal de tiro. Capacidad de carga 270 kg.', PHB_2024],
+  ['camello', 'Camello', 'Utilidad', 0, 50, 'Montura. Capacidad de carga 225 kg.', PHB_2024],
+  ['elefante', 'Elefante', 'Utilidad', 0, 200, 'Montura. Capacidad de carga 660 kg.', PHB_2024],
+  ['mastin', 'Mastin', 'Utilidad', 0, 25, 'Capacidad de carga 97,5 kg.', PHB_2024],
+  ['burro-mula', 'Mula', 'Utilidad', 0, 8, 'Animal de carga. Capacidad de carga 210 kg.', PHB_2024],
+  ['poni', 'Poni', 'Utilidad', 0, 30, 'Montura. Capacidad de carga 112,5 kg.', PHB_2024],
+  ['barda', 'Barda (armadura de montura)', 'Utilidad', 0, 0, 'Cualquier armadura puede comprarse como barda: cuesta el cuadruple y pesa el doble.', PHB_2024],
+  ['alimento-animal', 'Alimento para animales (1 dia)', 'Consumible', 10, 0.05, 'Comida para una montura durante un dia.', PHB_2024],
+  ['establo', 'Estabulado (1 dia)', 'Consumible', 0, 0.5, 'Cuadra y cuidados para una montura durante un dia.', PHB_2024],
+  ['silla-monta', 'Silla de monta', 'Utilidad', 25, 10, 'Incluye bocado, bridas y riendas.', PHB_2024],
+  ['silla-militar', 'Silla militar', 'Utilidad', 30, 20, 'Ventaja en las pruebas para permanecer montado.', PHB_2024],
+  ['silla-exotica', 'Silla exotica', 'Utilidad', 40, 60, 'Necesaria para montar una montura acuatica o voladora.', PHB_2024],
+  ['carreta', 'Carreta', 'Utilidad', 200, 15, 'Vehiculo de dos ruedas tirado por animales.', PHB_2024],
+  ['carro', 'Carro', 'Utilidad', 400, 35, 'Vehiculo de cuatro ruedas tirado por animales.', PHB_2024],
+  ['carruaje', 'Carruaje', 'Utilidad', 600, 100, 'Vehiculo cerrado para pasajeros tirado por animales.', PHB_2024],
+  ['carro-guerra', 'Carro de guerra', 'Utilidad', 100, 250, 'Vehiculo ligero de combate tirado por animales.', PHB_2024],
+  ['trineo', 'Trineo', 'Utilidad', 300, 20, 'Vehiculo para nieve o hielo tirado por animales.', PHB_2024],
 
   // ══════════════════════════════════════════════════════════════════
   // PIEDRAS PRECIOSAS — Valores oficiales DMG
@@ -761,41 +801,32 @@ const ITEM_DATABASE_2014 = [
   ['manual-salud', 'Manual de salud', 'Equipo', 5, 0, 'Muy raro. Leer en 48 horas: Constitucion aumenta permanentemente en 2 (max 24).', 'DMG'],
   ['manual-agilidad', 'Manual de agilidad', 'Equipo', 5, 0, 'Muy raro. Leer en 48 horas: Destreza aumenta permanentemente en 2 (max 24).', 'DMG'],
 
-  // ── Comida, bebida y alojamiento (Old Boar Inn, Oakhurst) ────────
-  ['cerveza-garon', 'Jarra de cerveza', 'Consumible', 1, 4, 'Cerveza simple y espumosa que sirve Garon. Lo que toma todo el pueblo.', 'PHB'],
-  ['vino-barato', 'Copa de vino corriente', 'Consumible', 1, 2, 'Vino sencillo, algo agrio. Lo unico que ofrece Garon aparte de cerveza.', 'PHB'],
-  ['comida-pobre', 'Plato sencillo de Garon', 'Consumible', 1, 2, 'Sopa de papas, pan duro y algo de tocino. Llena el estomago, nada mas.', 'PHB'],
-  ['comida-comun', 'Estofado del Jabali Viejo', 'Consumible', 1, 3, 'El plato del dia: estofado de carne con verduras de la huerta. Decente para un pueblo como Oakhurst.', 'PHB'],
-  ['habitacion-comun', 'Cama en el cuarto comun', 'Consumible', 0, 5, 'Una manta y un rincon en el cuarto compartido sobre la taberna. Ronquidos incluidos.', 'PHB'],
-  ['habitacion-decente', 'Habitacion propia (Old Boar Inn)', 'Consumible', 0, 1, 'Lo mejor que ofrece Garon: una habitacion con puerta, una cama y una vela. Nada lujoso, pero privado.', 'PHB'],
+  // ── Comida, bebida y alojamiento (Old Boar Inn, Oakhurst) — precios del Manual del Jugador 2024 ──
+  ['cerveza-garon', 'Jarra de cerveza', 'Consumible', 1, 0.04, 'Cerveza simple y espumosa que sirve Garon. Lo que toma todo el pueblo.', PHB_2024],
+  ['vino-barato', 'Vino comun (botella)', 'Consumible', 1.5, 0.2, 'Vino sencillo, algo agrio. Lo unico que ofrece Garon aparte de cerveza.', PHB_2024],
+  ['pan-hogaza', 'Pan (hogaza)', 'Consumible', 1, 0.02, 'Pan del dia, recien horneado.', PHB_2024],
+  ['queso-cuna', 'Queso (cuna)', 'Consumible', 0.5, 0.1, 'Queso curado de la zona.', PHB_2024],
+  ['comida-pobre', 'Comida pobre', 'Consumible', 1, 0.02, 'Sopa de papas, pan duro y algo de tocino. Llena el estomago, nada mas.', PHB_2024],
+  ['comida-comun', 'Comida modesta (estofado del Jabali Viejo)', 'Consumible', 1, 0.1, 'El plato del dia: estofado de carne con verduras de la huerta. Decente para un pueblo como Oakhurst.', PHB_2024],
+  ['habitacion-comun', 'Estancia pobre (cuarto comun)', 'Consumible', 0, 0.1, 'Una manta y un rincon en el cuarto compartido sobre la taberna, por una noche. Ronquidos incluidos.', PHB_2024],
+  ['habitacion-decente', 'Estancia modesta (habitacion propia)', 'Consumible', 0, 0.5, 'Lo mejor que ofrece Garon: una habitacion con puerta, una cama y una vela, por una noche. Nada lujoso, pero privado.', PHB_2024],
 ];
 
-// ══════════════════════════════════════════════════════════════════
-// EQUIPO 2024 — misma lista base (coste/peso/dano no cambiaron de edicion),
-// solo se le agrega la propiedad de Maestria de Arma a las armas mundanas.
-// Se deriva de ITEM_DATABASE_2014 para que ambas listas nunca queden desincronizadas.
-// ══════════════════════════════════════════════════════════════════
-const WEAPON_MASTERY_2024 = {
-  baston: "Derribar", daga: "Mellar", garrote: "Ralentizar", "garrote-grande": "Empujar",
-  "hacha-mano": "Molestar", hoz: "Mellar", jabalina: "Ralentizar", lanza: "Mermar",
-  "martillo-ligero": "Mellar", maza: "Mermar", "arco-corto": "Molestar", "ballesta-ligera": "Ralentizar",
-  dardo: "Molestar", honda: "Ralentizar", alabarda: "Escindir", cimitarra: "Mellar",
-  "espada-corta": "Molestar", "espada-larga": "Mermar", espadon: "Rozar", estoque: "Molestar",
-  flagelo: "Mermar", guja: "Rozar", "hacha-dos-manos": "Escindir", "hacha-guerra": "Derribar",
-  "lanza-caballeria": "Derribar", latigo: "Ralentizar", "lucero-alba": "Mermar", "martillo-guerra": "Empujar",
-  "maza-dos-manos": "Derribar", pica: "Empujar", "pico-guerra": "Mermar", tridente: "Derribar",
-  "arco-largo": "Ralentizar", "ballesta-mano": "Molestar", "ballesta-pesada": "Empujar", cerbatana: "Molestar",
-};
-const ITEM_DATABASE_2024 = ITEM_DATABASE_2014.map((entry) => {
-  const mastery = WEAPON_MASTERY_2024[entry[0]];
-  if (!mastery) return entry;
-  const patched = [...entry];
-  patched[5] = `${patched[5]} Maestria: ${mastery}.`;
-  return patched;
+// Pociones del DMG: en 2024 beber o dar una pocion es una accion adicional.
+ITEM_DATABASE_2024.forEach((entry) => {
+  if (entry[0].startsWith("pocion-") && !entry[5].includes("Accion adicional")) {
+    entry[5] += " Beberla o darla a una criatura a 1,5 m: accion adicional.";
+  }
 });
-// ITEM_DATABASE always points at whichever edition the ACTIVE campaign uses.
-// Everywhere else in the file keeps reading/writing this one name unchanged.
-let ITEM_DATABASE = ITEM_DATABASE_2014;
+// Ranuras de equipo para los objetos 2024 que no tienen una fija en SLOT_BY_ITEM.
+WEAPONS_2024.forEach(([id, , , props]) => {
+  if (!SLOT_BY_ITEM[id]) SLOT_BY_ITEM[id] = props.startsWith("A dos manos") ? "two-hands" : "main-hand";
+});
+["cristal-arcano", "baston-arcano", "orbe-arcano", "vara-arcana", "varita-arcana", "rama-muerdago", "baston-druidico",
+  "varita-tejo", "simbolo-sagrado-amuleto", "simbolo-sagrado-emblema", "relicario"].forEach((id) => { SLOT_BY_ITEM[id] = "focus"; });
+Object.assign(SLOT_BY_ITEM, { red: "main-hand", "ropa-calidad": "body", tunica: "body", "ropas-disfraz": "body", aljaba: "back" });
+
+let ITEM_DATABASE = ITEM_DATABASE_2024;
 
 // Items that belong in the "Mochila" tab (Historia/Utilidad)
 const MOCHILA_CATEGORIES = ["Utilidad", "Historia"];
@@ -816,13 +847,9 @@ const ACTIVO_CATEGORIES = ["Equipo", "Consumible", "Tesoro"];
 // DATOS OFICIALES DE CLASE — PHB 5e
 // ══════════════════════════════════════════════════════════════════
 const MASTER_PASSWORD = "0951";
-const CHARACTER_PASSWORDS = {
-  "arthas": "5555",       // Checo
-  "miguel-angel": "1890", // Koko
-  "nilux": "1001",        // Vasito
-  "galahad": "4321",      // Rodrigo
-  "amber": "7235",        // Cris
-};
+// PIN por personaje. Vacio = sin PIN (cualquiera puede abrir ese personaje).
+// Pendiente: definir los PIN del grupo 2024.
+const CHARACTER_PASSWORDS = {};
 function checkPassword(characterId) {
   if (window._isDM) return Promise.resolve(true);
   const pw = CHARACTER_PASSWORDS[characterId];
@@ -868,413 +895,268 @@ const WEIGHT_BY_ITEM = {
   "herramientas-herrero": 8, "libro-edena-ruh": 0.5,
 };
 
+// ══════════════════════════════════════════════════════════════════
+// GRUPO 2024 — La Ciudadela Sombria (campana nueva, reglas D&D 2024)
+// Datos tomados de las fichas de Nivel20 de cada jugador.
+// Inventario: [id, nombre, cantidad, categoria, descripcion, ranura, peso (lb), precio (PO)]
+// Los objetos marcados "Por confirmar" aparecen en los ataques de la ficha pero no en su equipo.
+// ══════════════════════════════════════════════════════════════════
+const SKILL_INFO = [
+  ["Acrobacias", "Des", "Mantener el equilibrio, caer de pie o escapar de un agarre con movimiento."],
+  ["Atletismo", "Fue", "Trepar, nadar, saltar o forcejear cuerpo a cuerpo."],
+  ["Conocimiento arcano", "Int", "Reconocer magia, conjuros y objetos magicos."],
+  ["Engano", "Car", "Mentir de forma convincente o fingir intenciones."],
+  ["Historia", "Int", "Recordar datos sobre el pasado, reinos y guerras."],
+  ["Interpretacion", "Car", "Actuar, cantar o entretener a un publico."],
+  ["Intimidacion", "Car", "Presionar a alguien con amenazas o presencia."],
+  ["Investigacion", "Int", "Buscar pistas y atar cabos a partir de evidencia."],
+  ["Juego de Manos", "Des", "Robar bolsillos, esconder objetos, trucos de manos."],
+  ["Medicina", "Sab", "Estabilizar heridos y diagnosticar dolencias."],
+  ["Naturaleza", "Int", "Reconocer flora, fauna y terreno."],
+  ["Percepcion", "Sab", "Notar detalles a simple vista o al escuchar."],
+  ["Perspicacia", "Sab", "Detectar mentiras e intenciones ajenas."],
+  ["Persuasion", "Car", "Convencer con buenos modos o argumentos honestos."],
+  ["Religion", "Int", "Conocer deidades, ritos y doctrinas."],
+  ["Sigilo", "Des", "Moverte sin ser visto ni oido."],
+  ["Supervivencia", "Sab", "Rastrear, orientarte y sobrevivir a la intemperie."],
+  ["Trato con Animales", "Sab", "Calmar o manejar animales."],
+];
+// mods: los 18 modificadores en el orden de SKILL_INFO. prof: nombres con competencia.
+function buildSkills(mods, prof = []) {
+  return SKILL_INFO.map(([name, stat, text], i) => ({
+    name, stat, mod: mods[i], text: prof.includes(name) ? `${text} (competente)` : text,
+  }));
+}
+const POR_CONFIRMAR = "Por confirmar: aparece en los ataques de la ficha, pero no en su equipo.";
+
 const initialCharacters = [
   {
-    id: "arthas", name: "Arthas Menethil", player: "Checo", initials: "AM", identity: "Paladin humano variante",
-    portrait: "portrait-arthas.jpg",
-    appearance: "Humano alto y de porte noble. Cabello blanco ondulado, lentes finos, armadura oscura ornamentada y capa violeta. Su espada ancestral emite energia purpura.",
-    story: "Caballero de una orden paladina. Sobrevivio a unas ruinas profundas al tomar una espada ancestral vinculada con una entidad silenciosa.",
-    condition: "Recuperado. Fue derribado por el aliento helado de Calcryx pero resistio.",
-    stats: { level: 1, hp: 12, maxHp: 12, ac: 18, initiative: 0, speed: "30 pies", proficiency: 2, passivePerception: 10 },
-    attributes: { Fuerza: 14, Destreza: 10, Constitucion: 14, Inteligencia: 10, Sabiduria: 10, Carisma: 16 },
-    attacks: ["Espada ancestral +4 - 1d8 + 2 cortante; efecto adicional especial", "Jabalina +4 - 1d6 + 2 perforante"],
-    resources: ["Imponer las manos - 5 PG", "Sentidos divinos - 4 usos por descanso largo", "Dote - Centinela"],
-    inventory: [
-      ["espada-ancestral", "Espada ancestral", 1, "Equipo", "Espada larga vinculada con una entidad oscura. Inflige 1d6 de dano adicional despues de impactar, pero tambien te inflige 1d6 despues de cada descanso largo. Homebrew.", "main-hand", 3, 0],
-      ["cota-malla", "Cota de malla", 1, "Equipo", "Armadura pesada. CA 16. Requiere Fuerza 13. Desventaja en Sigilo.", "armor", 55, 75],
-      ["escudo", "Escudo", 1, "Equipo", "+2 CA mientras lo empunas. Requiere una mano libre.", "shield", 6, 10],
-      ["jabalina", "Jabalina", 5, "Equipo", "1d6 perforante. Arrojadiza (alcance 9/36 m). Versatil (1d8).", "main-hand", 2, 0.5],
-      ["simbolo-sagrado", "Simbolo sagrado", 1, "Equipo", "Amuleto sagrado. Foco para tus conjuros de paladin.", "focus", 1, 5],
-      ["mochila", "Mochila", 1, "Utilidad", "Capacidad: 30 lb o 0.03 m3.", "other", 5, 2],
-      ["petate", "Petate", 1, "Utilidad", "Para dormir. Necesario para descanso largo en la naturaleza.", "other", 7, 0.1],
-      ["utensilios-cocina", "Utensilios de cocina", 1, "Utilidad", "Olla, platos y cubiertos basicos para cocinar.", "other", 8, 0.2],
-      ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion (o 1 minuto si falla la prueba).", "other", 1, 0.5],
-      ["antorcha", "Antorcha", 10, "Consumible", "Ilumina 6 m de luz brillante y 6 m de tenue. Dura 1 hora.", "other", 1, 0.01],
-      ["racion", "Racion de viaje", 10, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
-      ["odre", "Odre", 1, "Utilidad", "Contenedor de cuero. Capacidad 4 litros de liquido.", "other", 5, 0.2],
-      ["cuerda-canamo", "Cuerda de canamo", 50, "Consumible", "Aguanta 1.000 lb. Se gasta con el uso. (50 pies)", "other", 0.2, 1],
-      ["insignia-rango", "Insignia de rango", 1, "Historia", "Insignia militar de tu trasfondo de soldado. Recuerdo de tu servicio.", "other", 0, 0],
-      ["trofeo-enemigo", "Trofeo de un enemigo caido", 1, "Historia", "Objeto tomado de un enemigo derrotado. Recuerdo de una batalla anterior.", "other", 0.5, 0],
-      ["dados-hueso", "Dados de hueso", 1, "Historia", "Juego de dados de tu pasado como soldado.", "other", 0, 0.1],
-      ["ropa-comun", "Ropa comun", 1, "Equipo", "Vestimenta cotidiana sencilla.", "body", 3, 0.5],
-    ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 10, ppt: 0 },
-    equipped: ["espada-ancestral", "cota-malla", "escudo"],
-    recommendations: [
-      ["Nivel 2: Golpe divino", "Obtendras espacios de conjuro y Golpe divino. Puedes decidir despues de impactar si gastas el espacio para aumentar el dano."],
-      ["Conjuros iniciales", "Bendecir ayuda a tres aliados con ataques y salvaciones. Escudo de la fe mejora la defensa de quien este expuesto."],
-      ["Juego tactico", "Centinela te permite castigar enemigos que intenten ignorarte. Procura mantenerte cerca de aliados vulnerables."],
-    ],
-    memories: ["Naciste en una casa noble menor y creciste bajo ideales estrictos de disciplina, honor y devocion.", "A los diecisiete anos juraste proteger al reino de horrores antiguos ocultos bajo fortalezas y ciudades enterradas.", "En una expedicion, tus companeros perdieron la razon y moriste casi por completo rodeado de criaturas. La espada del altar te pregunto si deseabas vivir.", "Regresaste como el unico sobreviviente. Tus juramentos siguen intactos, pero el vinculo con la entidad dentro del arma se alimenta con cada batalla.", "Calcryx te derribo con su aliento helado antes de que el grupo lograra llevarla viva ante Yusdrayl.", "Un critico bien puesto ayudo a bajar al sacerdote dragon fallido, aunque la criatura siguio levantandose hasta arder."],
-  },
-  {
-    id: "miguel-angel", name: "Miguel Angel", player: "Koko", initials: "MA", identity: "Clerigo de la Guerra, enano",
-    portrait: "portrait-miguel-angel.jpg",
-    appearance: "Enano robusto de barba negra, lentes y sombrero marron. Lleva armadura pesada grabada, escudo y un martillo que brilla con luz dorada.",
-    story: "Busca justicia contra una iglesia corrupta. Porta su martillo predilecto, un collar heredado de su padre y un sombrero que le quedaba demasiado bien como para abandonarlo.",
-    condition: "Recuperado. Fue derribado por el aliento helado de Calcryx pero resistio.",
-    stats: { level: 1, hp: 11, maxHp: 11, ac: 18, initiative: 1, speed: "25 pies", proficiency: 2, passivePerception: 13 },
-    attributes: { Fuerza: 14, Destreza: 12, Constitucion: 15, Inteligencia: 10, Sabiduria: 16, Carisma: 8 },
-    attacks: ["Martillo Jesucristo +4 - 1d8 + 2 contundente", "Lanza +4 - 1d6 + 2 perforante"],
-    resources: ["Sacerdote de guerra - 3 ataques adicionales por descanso largo", "Conjuros - CD 13, ataque +5", "Espacios de nivel 1 - 2"],
-    inventory: [
-      ["martillo-jesucristo", "Martillo Jesucristo", 1, "Equipo", "Martillo de guerra personal de Miguel Angel. 1d8 contundente, o 1d10 a dos manos. Versatil.", "main-hand", 2, 15],
-      ["lanza", "Lanza", 1, "Equipo", "1d6 perforante. Arrojadiza (alcance 6/18 m). Versatil (1d8).", "main-hand", 3, 1],
-      ["cota-malla", "Cota de malla", 1, "Equipo", "Armadura pesada. CA 16. Requiere Fuerza 13. Desventaja en Sigilo.", "armor", 55, 75],
-      ["escudo", "Escudo", 1, "Equipo", "Porta el simbolo de tu deidad. +2 CA mientras lo empunas.", "shield", 6, 10],
-      ["simbolo-sagrado", "Simbolo sagrado", 1, "Equipo", "Amuleto sagrado. Foco para tus conjuros de clerigo.", "focus", 1, 5],
-      ["sombrero", "Sombrero", 1, "Historia", "Lo encontro en la Ciudadela. Le quedaba demasiado bien como para abandonarlo.", "head", 0.5, 0],
-      ["collar-padre", "Collar de su padre", 1, "Historia", "El ultimo recuerdo de su padre. Lo lleva bajo la barba.", "neck", 0.1, 0],
-      ["mochila", "Mochila", 1, "Utilidad", "Capacidad: 30 lb o 0.03 m3.", "other", 5, 2],
-      ["petate", "Petate", 1, "Utilidad", "Para dormir. Necesario para descanso largo.", "other", 7, 0.1],
-      ["utensilios-cocina", "Utensilios de cocina", 1, "Utilidad", "Olla, platos y cubiertos basicos.", "other", 8, 0.2],
-      ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion.", "other", 1, 0.5],
-      ["antorcha", "Antorcha", 10, "Consumible", "Ilumina 6 m de luz brillante y 6 m de tenue. Dura 1 hora.", "other", 1, 0.01],
-      ["racion", "Racion de viaje", 10, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
-      ["odre", "Odre", 1, "Utilidad", "Contenedor de cuero. Capacidad 4 litros.", "other", 5, 0.2],
-      ["cuerda-canamo", "Cuerda de canamo", 50, "Consumible", "Aguanta 1.000 lb. Se gasta con el uso. (50 pies)", "other", 0.2, 1],
-      ["insignia-rango", "Insignia de rango", 1, "Historia", "Insignia militar de tu trasfondo de soldado.", "other", 0, 0],
-      ["trofeo-enemigo", "Trofeo de un enemigo caido", 1, "Historia", "Objeto tomado de un enemigo derrotado.", "other", 0.5, 0],
-      ["dados-hueso", "Dados de hueso", 1, "Historia", "Juego de dados de tu pasado como soldado.", "other", 0, 0.1],
-      ["ropa-comun", "Ropa comun", 1, "Equipo", "Vestimenta cotidiana sencilla.", "body", 3, 0.5],
-    ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 10, ppt: 0 },
-    equipped: ["martillo-jesucristo", "cota-malla", "escudo", "sombrero", "collar-padre"],
-    recommendations: [
-      ["Nivel 2: Canalizar divinidad", "Obtendras Impacto guiado: tras ver tu tirada puedes sumar +10 a un ataque. Reservalo para un golpe realmente importante."],
-      ["Conjuros recomendados", "Bendecir mejora al grupo. Palabra de curacion levanta a un aliado a distancia usando accion adicional. Saeta guia facilita el siguiente ataque contra el objetivo."],
-      ["Economia de acciones", "Sacerdote de guerra te permite atacar como accion adicional algunas veces. No puedes usar a la vez Palabra de curacion como accion adicional."],
-    ],
-    memories: ["El sacerdote que te crio fue asesinado y la iglesia corrupta utilizo el crimen para culparte.", "Descubriste que esa misma institucion contrato a tu padre para un trabajo sucio y fue responsable de su muerte.", "Bajo tu barba llevas un collar, el ultimo recuerdo de tu padre. Tu escudo porta el simbolo de tu deidad como una promesa de justicia.", "Tu sombrero no es un misterio profundo: lo encontraste, se veia genial y te lo quedaste.", "Tu martillo personal se llama Jesucristo.", "Tu critico dejo aturdida a Calcryx, aunque su aliento helado te mando a 0 PG poco despues.", "Resolviste rapidamente el acertijo de la puerta dragon con la respuesta: las estrellas.", "Caiste en el pozo con espinas al seguir las huellas por el camino normal."],
-  },
-  {
-    id: "nilux", name: "Nilux", player: "Vasito", initials: "NI", identity: "Explorador elfo de los bosques",
-    portrait: "portrait-nilux.jpg",
-    appearance: "Elfo de los bosques delgado, de cabello oscuro y expresion concentrada. Usa cuero oscuro, capa verde, arco largo y el Carcaj de Vaelor.",
-    story: "Arquero criado entre los Edena Ruh, una troupe errante. Porta el Carcaj de Vaelor y busca escribir su propia historia.",
-    condition: "Agotamiento nivel 1 por caer demasiadas veces bajo el encanto del orbe musical.",
-    stats: { level: 1, hp: 10, maxHp: 10, ac: 14, initiative: 3, speed: "35 pies", proficiency: 2, passivePerception: 15 },
-    attributes: { Fuerza: 9, Destreza: 17, Constitucion: 10, Inteligencia: 12, Sabiduria: 16, Carisma: 10 },
-    attacks: ["Arco largo +5 - 1d8 + 3 perforante", "Espada corta +5 - 1d6 + 3 perforante"],
-    resources: ["Carcaj de Vaelor - ventaja 1 vez por descanso largo; siguiente ataque con desventaja", "Percepcion pasiva - 15"],
-    inventory: [
-      ["arco-largo", "Arco largo", 1, "Equipo", "1d8 perforante. Municion (alcance 45/180 m). A dos manos, pesado.", "two-hands", 2, 50],
-      ["flecha", "Flecha", 20, "Consumible", "Municion para arco largo o corto. 1 PO por 20.", "other", 0.05, 1],
-      ["espada-corta", "Espada corta", 2, "Equipo", "1d6 perforante. Ligera, sutil.", "main-hand", 2, 10],
-      ["cuero", "Armadura de cuero", 1, "Equipo", "CA 11 + mod. Destreza. Armadura ligera.", "armor", 10, 10],
-      ["carcaj-vaelor", "Carcaj de Vaelor", 1, "Equipo", "Carcaj de cuero oscuro de Vaelor. Homebrew: 1 vez por descanso largo puedes obtener ventaja en un ataque; el siguiente ataque tendra desventaja.", "back", 1, 0],
-      ["mochila", "Mochila", 1, "Utilidad", "Capacidad: 30 lb o 0.03 m3.", "other", 5, 2],
-      ["petate", "Petate", 1, "Utilidad", "Para dormir. Necesario para descanso largo.", "other", 7, 0.1],
-      ["utensilios-cocina", "Utensilios de cocina", 1, "Utilidad", "Olla, platos y cubiertos basicos.", "other", 8, 0.2],
-      ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion.", "other", 1, 0.5],
-      ["antorcha", "Antorcha", 10, "Consumible", "Ilumina 6 m de luz brillante y 6 m de tenue. Dura 1 hora.", "other", 1, 0.01],
-      ["racion", "Racion de viaje", 10, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
-      ["odre", "Odre", 1, "Utilidad", "Contenedor de cuero. Capacidad 4 litros.", "other", 5, 0.2],
-      ["cuerda-canamo", "Cuerda de canamo", 50, "Consumible", "Aguanta 1.000 lb. Se gasta con el uso. (50 pies)", "other", 0.2, 1],
-      ["libro-edena-ruh", "Libro de los Edena Ruh", 1, "Historia", "Libro con historias, cuentos infantiles y palabras de aliento de la troupe Edena Ruh en su ultima pagina.", "other", 0.5, 0],
-      ["cuchillo-pequeno", "Cuchillo pequeno", 1, "Equipo", "1d4 perforante. Objeto de tu trasfondo de huerfano.", "off-hand", 0.5, 1],
-      ["mapa-ciudad", "Mapa de la ciudad natal", 1, "Historia", "Mapa con lugares importantes de la ciudad donde creciste con los Edena Ruh.", "other", 0, 0],
-      ["raton-mascota", "Raton como mascota", 1, "Historia", "Pequeno companero de tu trasfondo de huerfano. Lo llevas contigo.", "other", 0, 0],
-      ["recuerdo-padres", "Recuerdo de tus padres", 1, "Historia", "Un objeto pequeno que conservas de tu familia biologica.", "other", 0.1, 0],
-      ["ropa-comun", "Ropa comun", 1, "Equipo", "Vestimenta cotidiana sencilla.", "body", 3, 0.5],
-    ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 10, ppt: 0 },
-    equipped: ["arco-largo", "cuero", "carcaj-vaelor"],
-    recommendations: [
-      ["Nivel 2: estilo y conjuros", "Tiro con arco aporta +2 a tus ataques a distancia. Marca del cazador agrega dano mientras mantengas concentracion."],
-      ["Posicionamiento", "Tu arco funciona mejor lejos del cuerpo a cuerpo. Busca lineas de vision antes de que empiece el combate."],
-      ["Carcaj de Vaelor", "Activa la ventaja cuando un impacto importe de verdad y recuerda marcar el siguiente ataque con desventaja."],
-    ],
-    memories: ["Creciste entre los Edena Ruh: musicos, actores y comerciantes ambulantes que recorrian el continente de feria en feria.", "Vaelor, viejo arquero y jefe de escoltas, te enseno a disparar para sobrevivir: escuchar el bosque, moverte y no perseguir sombras.", "Vaelor te entrego su viejo carcaj de cuero oscuro. Cada corte y remiendo recuerda una noche en que alguien regreso vivo.", "Los Edena Ruh te regalaron un libro de historias con palabras de aliento en su ultima pagina cuando partiste a crear tu propia aventura.", "Tu percepcion te vuelve especialmente valioso frente a trampas.", "Encendiste el orbe musical de la sala 7 y quedaste encantado varias veces hasta que el grupo logro destruirlo.", "Terminas la sesion con agotamiento nivel 1 por el vaiven de carreras causado por el encanto."],
-  },
-  {
-    id: "galahad", name: "Galahad", player: "Rodrigo", initials: "GA", identity: "Guerrero humano",
-    portrait: "portrait-galahad.jpg",
-    appearance: "Guerrero humano atletico de cabello negro largo y armadura oscura. Lleva capa roja desgastada, espada de dos manos y marcas encendidas de Belfegor en el brazo.",
-    story: "Busca rescatar a su hermana Angel, raptada por el senor demonio Belfegor para drenar su energia.",
-    condition: "Agotamiento nivel 1 por caer demasiadas veces bajo el encanto del orbe musical.",
-    stats: { level: 1, hp: 12, maxHp: 12, ac: 16, initiative: 2, speed: "30 pies", proficiency: 2, passivePerception: 12 },
-    attributes: { Fuerza: 16, Destreza: 14, Constitucion: 15, Inteligencia: 9, Sabiduria: 11, Carisma: 13 },
-    attacks: ["Espadon +5 - 2d6 + 3 cortante"],
-    resources: ["Tomar aliento - 1d10 + 1 PG por descanso corto o largo", "Estilo propuesto - Combate con armas grandes"],
-    inventory: [
-      ["espadon", "Espadon", 1, "Equipo", "2d6 cortante. A dos manos, pesada.", "two-hands", 6, 50],
-      ["cota-malla", "Cota de malla", 1, "Equipo", "Armadura pesada. CA 16. Requiere Fuerza 13. Desventaja en Sigilo.", "armor", 55, 75],
-      ["hacha-mano", "Hacha de mano", 2, "Equipo", "1d6 cortante. Ligera, arrojadiza (alcance 6/18 m).", "main-hand", 2, 5],
-      ["tatuaje-belfegor", "Tatuaje de Belfegor", 1, "Historia", "Cicatriz quemada por la sangre de Belfegor en el brazo derecho. Homebrew: 1 vez por descanso corto duplicas movimiento o salto; el siguiente turno tu velocidad se reduce a la mitad.", "body", 0, 0],
-      ["mochila", "Mochila", 1, "Utilidad", "Capacidad: 30 lb o 0.03 m3. Paquete de explorador de mazmorras.", "other", 5, 2],
-      ["palanca", "Palanca", 1, "Utilidad", "+4 en pruebas de Fuerza para abrir puertas o levantar objetos.", "other", 5, 2],
-      ["martillo", "Martillo", 1, "Utilidad", "Clava pitones y realiza reparaciones basicas.", "other", 3, 1],
-      ["piton", "Piton", 10, "Consumible", "Clavo de hierro para asegurar cuerda o bloquear puertas.", "other", 0.25, 0.05],
-      ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion.", "other", 1, 0.5],
-      ["antorcha", "Antorcha", 10, "Consumible", "Ilumina 6 m de luz brillante y 6 m de tenue. Dura 1 hora.", "other", 1, 0.01],
-      ["racion", "Racion de viaje", 10, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
-      ["odre", "Odre", 1, "Utilidad", "Contenedor de cuero. Capacidad 4 litros.", "other", 5, 0.2],
-      ["cuerda-canamo", "Cuerda de canamo", 50, "Consumible", "Aguanta 1.000 lb. Se gasta con el uso. (50 pies)", "other", 0.2, 1],
-    ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 0, ppt: 0 },
-    equipped: ["espadon", "cota-malla", "tatuaje-belfegor"],
-    recommendations: [
-      ["Nivel 2: Oleada de accion", "Una vez por descanso corto o largo podras realizar una accion adicional en tu turno. Es flexible y muy potente."],
-      ["Espadon", "Combate con armas grandes permite repetir ciertos dados bajos de dano. Tu espada de dos manos ya esta confirmada."],
-      ["Supervivencia", "Tomar aliento es una accion adicional: puedes curarte y aun atacar durante el mismo turno."],
-    ],
-    memories: ["Tras anos de entrenamiento emprendiste la busqueda de tu hermana Angel.", "Belfegor la rapto para drenar su energia, acumular poder y perseguir el dominio absoluto.", "Sabes que el rey enviara asesinos para detenerte. Piensas abrirte paso con fuerza fisica y espada hasta alcanzar tu objetivo.", "La sangre de Belfegor dejo una cicatriz quemada en tu cuerpo que altera brevemente tu movimiento o salto.", "Dejaste inconsciente a Calcryx con el pomo de tu espada, evitando matarla y permitiendo cumplir el trato con Yusdrayl.", "Tuviste la idea de quemar al sacerdote dragon fallido, lo que finalmente impidio que volviera a levantarse.", "Terminas la sesion con agotamiento nivel 1 por el orbe musical."],
-  },
-  {
-    id: "amber", name: "Amber", player: "Cris", initials: "AB", identity: "Guerrera alta elfa",
-    portrait: "portrait-amber.jpg",
-    appearance: "Alta elfa pelirroja con una trenza larga, armadura de cuero reforzada y capa azul. Porta la alabarda Tajo; Skully flota cerca envuelta en fuego purpura.",
-    story: "Alta elfa criada por enanos, herrera, bebedora de taberna y luchadora alegre. Porta la alabarda Tajo y una calavera reanimada.",
-    condition: "Libre tras el trato con Yusdrayl. Trauma severo y acrofobia.",
-    stats: { level: 1, hp: 10, maxHp: 10, ac: 14, initiative: 3, speed: "30 pies", proficiency: 2, passivePerception: 12 },
-    attributes: { Fuerza: 14, Destreza: 17, Constitucion: 10, Inteligencia: 9, Sabiduria: 10, Carisma: 14 },
-    attacks: ["Tajo +4 - 1d10 + 4 cortante", "Arco largo - 1d8 perforante", "Tomahawk +4 - 1d6 + 2 cortante"],
-    resources: ["Tomar aliento - 1d10 + 1 PG por descanso corto o largo", "Estilo - Combate con armas grandes", "Estado - liberada por Yusdrayl tras entregar a Calcryx"],
-    inventory: [
-      ["tajo", "Tajo", 1, "Equipo", "Alabarda personal de Amber. 1d10 cortante. A dos manos, gran alcance, pesada.", "two-hands", 6, 20],
-      ["cuero", "Armadura de cuero", 1, "Equipo", "CA 11 + mod. Destreza. Armadura ligera.", "armor", 10, 10],
-      ["arco-largo", "Arco largo", 1, "Equipo", "1d8 perforante. Municion (alcance 45/180 m). A dos manos, pesado.", "back", 2, 50],
-      ["flecha", "Flecha", 20, "Consumible", "Municion para arco largo o corto. 1 PO por 20.", "other", 0.05, 1],
-      ["espada-larga", "Espada larga", 1, "Equipo", "1d8 cortante. Versatil (1d10 a dos manos).", "main-hand", 3, 15],
-      ["calavera-magica", "Skully", 1, "Historia", "Calavera reanimada conservada tras derrotar a un gnomo nigromante. Conserva magia aunque nadie entiende bien que hace.", "belt", 1, 0],
-      ["tomahawk-enano", "Tomahawk enano", 2, "Equipo", "Hachas de mano enanas regaladas por su padre Errik. 1d6 cortante. Ligera, arrojadiza (alcance 6/18 m).", "main-hand", 2, 5],
-      ["mochila", "Mochila", 1, "Utilidad", "Capacidad: 30 lb o 0.03 m3. Paquete de explorador de mazmorras.", "other", 5, 2],
-      ["palanca", "Palanca", 1, "Utilidad", "+4 en pruebas de Fuerza para abrir puertas o levantar objetos.", "other", 5, 2],
-      ["martillo", "Martillo", 1, "Utilidad", "Clava pitones y realiza reparaciones basicas.", "other", 3, 1],
-      ["piton", "Piton", 10, "Consumible", "Clavo de hierro para asegurar cuerda o bloquear puertas.", "other", 0.25, 0.05],
-      ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion.", "other", 1, 0.5],
-      ["antorcha", "Antorcha", 10, "Consumible", "Ilumina 6 m de luz brillante y 6 m de tenue. Dura 1 hora.", "other", 1, 0.01],
-      ["racion", "Racion de viaje", 10, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
-      ["odre", "Odre", 1, "Utilidad", "Contenedor de cuero. Capacidad 4 litros.", "other", 5, 0.2],
-      ["cuerda-canamo", "Cuerda de canamo", 50, "Consumible", "Aguanta 1.000 lb. Se gasta con el uso. (50 pies)", "other", 0.2, 1],
-      ["herramientas-herrero", "Herramientas de herrero", 1, "Historia", "Herramientas de artesano para trabajar metal. Las de Amber son enanas, herencia de Regrus.", "other", 8, 20],
-      ["carta-gremio", "Carta de presentacion del gremio", 1, "Historia", "Documento de tu trasfondo de artesana gremial. Acredita tu oficio de herrera.", "other", 0, 0],
-      ["ropa-viajero", "Ropa de viajero", 1, "Equipo", "Ropa resistente y comoda para el camino.", "body", 4, 2],
-    ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 15, ppt: 0 },
-    equipped: ["tajo", "cuero", "calavera-magica"],
-    recommendations: [
-      ["Equipo versatil", "Tajo aprovecha Combate con armas grandes. Conserva el arco para situaciones donde acercarte resulte peligroso."],
-      ["Nivel 2: Oleada de accion", "Como guerrera obtendras una accion adicional una vez por descanso corto o largo."],
-    ],
-    memories: ["Errik y Regrus te encontraron cuando eras una bebe elfa cubierta de sangre y te criaron como su hija en un reino enano bajo la montana.", "Regrus te enseno forja y metalurgia. Errik te enseno a luchar con muchas armas, especialmente con tu alabarda Tajo.", "Aunque eres una alta elfa, creciste entre costumbres enanas: hablas comun, enano y orco, disfrutas las tabernas y aceptas desafios de bebida.", "En una aventura derrotaste a un gnomo nigromante lanzandole uno de tus tomahawks. Conservaste como broma una calavera reanimada cuya magia nunca desaparecio.", "Yusdrayl te libero cuando el grupo regreso con Calcryx viva.", "Jot te sorprendio en las salas draconicas antes de escapar invisible y convertido en murcielago.", "La acrofobia es una parte importante de tu personaje."],
-  },
-];
-
-const retiredItems = {
-  arthas: ["espada-larga", "po", "insignia-rango", "trofeo-enemigo", "dados-hueso"],
-  "miguel-angel": ["pocion-curacion", "po"],
-  nilux: ["po"],
-  galahad: ["po"],
-  amber: ["po"],
-};
-
-// ══════════════════════════════════════════════════════════════════
-// SEGUNDA CAMPANA — jugador solo, guardado solo en este navegador
-// (sin Firestore, sin DM: activeCampaignId controla cual set de datos usa toda la app)
-// ══════════════════════════════════════════════════════════════════
-const ACTIVE_CAMPAIGN_KEY = "active-campaign-id";
-const LOCAL_CAMPAIGN_STORAGE_KEY = "otra-campana-jugador-v1";
-const LOCAL_CAMPAIGN_NAME = "Tyranny of Dragons";
-let activeCampaignId = localStorage.getItem(ACTIVE_CAMPAIGN_KEY) || "main";
-if (activeCampaignId !== "main") ITEM_DATABASE = ITEM_DATABASE_2024; // usa la base 2024 si arrancamos ya en esa campana
-
-const otraCampanaCharacters = [
-  {
-    id: "lost", name: "LOST", player: "Matto", initials: "LO", identity: "Picaro humano",
-    portrait: "https://nivel20.com/images/4519374/medium-1c4a0e2ca3f1b897359129bf4b2eaa364b96f65a.png",
-    appearance: "1,80 m de altura. Cabello oscuro, siempre despeinado. Ojos rojos, imposibles de disimular sin magia. Casi siempre lleva la parte baja del rostro cubierta con un panuelo o mascara oscura.",
-    story: "Nombre real Kai Prideseek, de una casa noble que ardio en una sola generacion cuando ninguna casa antigua acudio a defenderla. Sin su familia ni los lentes magicos que ocultaban sus ojos de pacto demoniaco, un ex-espia tiefling llamado Mordai Renner lo encontro y entreno en sigilo y engano. Hoy nadie lo llama Kai: viaja con un grupo de aventureros, no por heroismo, sino porque por ahora es lo que mas le conviene.",
-    condition: "Sin condiciones actuales.",
-    // ── Datos extendidos para la Ficha completa (solo LOST los usa) ──
-    alignment: "Caotico neutral",
-    age: 25,
-    languages: ["Comun", "Draconico", "Elfo", "Lenguaje de senas", "Jerga de ladrones"],
-    backgroundName: "Charlatan",
-    backgroundText: "En cuanto tuviste edad suficiente para pedir una pinta, no tardaste en apropiarte de un taburete en cada taberna en 10 km a la redonda del lugar en que naciste. Mientras recorrias bares y antros, aprendiste a aprovecharte de los desafortunados que se dejaban colar alguna mentira reconfortante o dos, como una pocion falsa o un arbol genealogico falsificado. De ahi vienen tu Engano y tu Juego de Manos: anos de estafas pequenas antes de convertirte en algo mas peligroso.",
+    id: "kelsier", name: "Kelsier", player: "", initials: "KE", identity: "Guerrero infernal",
+    portrait: "portrait-kelsier.svg",
+    appearance: "Piel cenicienta, cuernos rojos y contextura gruesa. Viste cota de malla y carga un hacha a dos manos.",
+    story: "Soldado del Underdark que mato a su propio senor al descubrir que su hija seria sacrificada a una entidad infernal. No logro rescatarla. Declarado traidor, solo busca encontrarla, sin importar el precio.",
+    condition: "Sin condiciones.",
+    languages: ["Comun", "Infracomun (natal)"],
+    backgroundName: "Soldado Traidor",
+    backgroundText: "Sirvio como soldado a un noble del Underdark hasta que descubrio que su hija seria ofrecida en sacrificio. Su trasfondo le da entrenamiento militar y la dote Atacante salvaje.",
     storyLong: [
-      { title: "La casa que ardio en una generacion", text: "La Casa Prideseek no tenia siglos de linaje detras, ni tapices bordados con hazanas de tatarabuelos, ni un escudo pulido por generaciones de tradicion. Tenia algo mas reciente y, para las viejas familias del reino, mucho mas ofensivo: sangre ganada en el campo de batalla. El padre de Kai habia levantado el nombre Prideseek de la nada, a punta de victorias militares que ninguna casa antigua pudo igualar ni ignorar. Lo nombraron noble porque no tuvieron mas remedio. Nunca los aceptaron. Cuando las tropas enemigas rodearon las tierras Prideseek, ningun aliado noble movio un dedo. Kai, todavia joven, vio caer todo lo que su familia habia construido en una sola generacion, y lo vio caer solo." },
-      { title: "Los ojos que no podia esconder", text: "Ademas de su familia, esa noche Kai perdio los lentes magicos que durante anos habian mantenido sus ojos de un color marron corriente. Sin ellos volvio el rojo: herencia de un antepasado lejano que, segun la leyenda familiar, habia pactado con algo demoniaco. La marca lo encontro justo cuando ya no tenia magia, familia ni nombre para protegerlo de lo que esos ojos provocaban en cualquiera que los viera." },
-      { title: "Mordai \"Silence\" Renner", text: "Un tiefling ex-espia lo encontro escondiendose en un callejon. Mordai no lo entreno por lastima, sino porque vio potencial: un noble caido, entrenado desde la cuna en liderazgo y presencia, con unos ojos que ya de por si eran una mascara perfecta si sabias usarlos bien. Mordai era mudo, secuela de su epoca como espia, y se comunicaba por senas: de el aprendio LOST el lenguaje de senas, mucho antes que cualquier tecnica de sigilo o engano. Los anos que siguieron fueron sigilo, engano, y aprender que la identidad no es fija: es una herramienta, tan afilada como cualquier daga." },
-      { title: "Lo que se quebro", text: "En algun punto del entrenamiento, Kai llego a una conclusion fria que hoy lo define: si el mundo se destruye a si mismo con tanta facilidad, tal vez no merece ser salvado. Tal vez lo unico honesto que queda es dejarlo arder, y sobrevivir a los pedazos." },
-      { title: "Quien es LOST hoy", text: "Nadie lo llama Kai, ni siquiera el. \"LOST\" empezo como un apodo cualquiera y se convirtio en la unica identidad que todavia se sostiene en pie. No busca danar a nadie por placer, pero tampoco carga con culpa si otros sufren las consecuencias de sus propias decisiones. Viaja con este grupo por conveniencia (proteccion, recursos) y quizas, en el fondo, por la posibilidad de encontrar respuestas sobre la sangre que corre por sus venas." },
+      { title: "La lealtad rota", text: "Su lealtad termino al descubrir que su hija seria ofrecida en sacrificio a una entidad infernal para asegurar el poder de su senor." },
+      { title: "El traidor", text: "Consumido por la rabia, Kelsier asesino al noble, pero no consiguio rescatar a su hija. Desde entonces fue declarado traidor y perseguido por su antiguo pueblo." },
+      { title: "Lo que busca", text: "Abandono el Underdark cargando con la culpa de haber perdido lo unico que realmente amaba. No busca perdon ni redencion; su unico proposito es encontrar a su hija." },
     ],
     traits: [
-      { group: "Humano", name: "Diestro", text: "Ganas competencia en una habilidad de tu eleccion. En LOST esto ya esta contado dentro de su lista de habilidades." },
-      { group: "Humano", name: "Ingenioso", text: "Al terminar un descanso largo obtienes 1 uso de Inspiracion heroica. Puedes gastarla para darte ventaja en una tirada de ataque, habilidad o salvacion, en el momento en que mas te convenga." },
-      { group: "Humano", name: "Versatil", text: "Obtienes una dote de origen adicional a tu eleccion, ademas de la que ya te da tu trasfondo. LOST eligio Afortunado." },
-      { group: "Picaro", name: "Ataque furtivo", text: "Una vez por turno, cuando aciertes un ataque con un arma sutil o a distancia, puedes sumar 1d6 de dano extra si tuviste ventaja en esa tirada, o si al menos un aliado tuyo esta a 1.5 m del objetivo (no hace falta ventaja en ese caso)." },
-      { group: "Picaro", name: "Jerga de ladrones", text: "Conoces la jerga secreta de los bajos fondos y un idioma adicional a tu eleccion (LOST tomo Draconico y Elfo)." },
-      { group: "Picaro", name: "Maestria con armas", text: "Puedes usar la propiedad de Maestria de dos tipos de arma con los que tengas competencia. LOST eligio Espada corta (Molestar) y Daga (Mellar); tras un descanso largo puede cambiar esta eleccion si quiere." },
-      { group: "Dote", name: "Afortunado", text: "Tienes 2 puntos de suerte (igual a tu bonif. de competencia). Gasta 1 para darte ventaja en una tirada tuya, o 1 para imponer desventaja a un enemigo que te ataque. Se recuperan tras un descanso largo." },
-      { group: "Dote", name: "Habilidoso", text: "Ganas competencia en 3 habilidades u herramientas adicionales a tu eleccion." },
+      { group: "Infernal", name: "Vision en la oscuridad", text: "Ves en la oscuridad hasta 18 metros." },
+      { group: "Infernal", name: "Legado infernal", text: "Resistencia al dano de fuego. Conoces el truco Descarga de fuego; a nivel 3 aprendes Represion infernal y a nivel 5 Oscuridad." },
+      { group: "Infernal", name: "Presencia sobrenatural", text: "Conoces el truco Taumaturgia." },
+      { group: "Guerrero", name: "Estilo de combate: armas a dos manos", text: "Con un arma a dos manos o versatil empunada a dos manos, cualquier 1 o 2 en los dados de dano cuenta como 3." },
+      { group: "Guerrero", name: "Tomar aliento", text: "Accion adicional: recuperas 1d10 + 1 PG. 2 usos; recuperas 1 tras descanso corto y todos tras descanso largo." },
+      { group: "Guerrero", name: "Maestria con armas", text: "Puedes usar la maestria de 3 tipos de arma. Tras un descanso largo puedes cambiar una." },
+      { group: "Dote", name: "Atacante salvaje", text: "Una vez por turno, al acertar con un arma, tiras dos veces los dados de dano y usas el resultado que prefieras." },
     ],
-    savingThrows: { Fuerza: -1, Destreza: 5, Constitucion: 0, Inteligencia: 3, Sabiduria: 1, Carisma: 2 },
-    skills: [
-      { name: "Acrobacias", stat: "Des", mod: 5, text: "Mantener el equilibrio, caer de pie, escapar de un agarre con movimiento." },
-      { name: "Atletismo", stat: "Fue", mod: -1, text: "Trepar, nadar o forcejear cuerpo a cuerpo. El punto flaco de LOST." },
-      { name: "Conocimiento arcano", stat: "Int", mod: 1, text: "Reconocer magia, hechizos y objetos magicos." },
-      { name: "Engano", stat: "Car", mod: 6, text: "Mentir de forma convincente, actuar un papel o fingir intenciones. Su habilidad mas fuerte." },
-      { name: "Historia", stat: "Int", mod: 1, text: "Recordar datos sobre el pasado, reinos y guerras." },
-      { name: "Interpretacion", stat: "Car", mod: 4, text: "Actuar, cantar o entretener a un publico." },
-      { name: "Intimidacion", stat: "Car", mod: 4, text: "Presionar a alguien con amenazas o presencia." },
-      { name: "Investigacion", stat: "Int", mod: 1, text: "Buscar pistas y atar cabos a partir de evidencia." },
-      { name: "Juego de Manos", stat: "Des", mod: 5, text: "Robar bolsillos, esconder objetos, trucos de manos." },
-      { name: "Medicina", stat: "Sab", mod: 1, text: "Estabilizar heridos y diagnosticar dolencias." },
-      { name: "Naturaleza", stat: "Int", mod: 1, text: "Reconocer flora, fauna y terreno." },
-      { name: "Percepcion", stat: "Sab", mod: 3, text: "Notar detalles a simple vista o al escuchar. Percepcion pasiva: 13." },
-      { name: "Perspicacia", stat: "Sab", mod: 3, text: "Detectar mentiras e intenciones ajenas." },
-      { name: "Persuasion", stat: "Car", mod: 4, text: "Convencer a alguien con buenos modos o argumentos honestos." },
-      { name: "Religion", stat: "Int", mod: 1, text: "Conocer deidades, ritos y doctrinas." },
-      { name: "Sigilo", stat: "Des", mod: 7, text: "Moverte sin ser visto ni oido. Su habilidad mas alta." },
-      { name: "Supervivencia", stat: "Sab", mod: 1, text: "Rastrear, orientarte y sobrevivir a la intemperie." },
-      { name: "Trato con Animales", stat: "Sab", mod: 1, text: "Calmar o manejar animales." },
-    ],
+    savingThrows: { Fuerza: 5, Destreza: 2, Constitucion: 4, Inteligencia: 1, Sabiduria: 0, Carisma: -1 },
+    skills: buildSkills([2, 5, 1, -1, 1, -1, 1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 0, 0], ["Atletismo", "Intimidacion", "Percepcion", "Persuasion"]),
     combatActions: [
-      { title: "Espada corta (mano principal)", text: "+5 para impactar. 1d6 + 3 perforante (2d6 + 3 en critico). Ligera y sutil: puedes usar Destreza. Maestria Molestar: si golpeas, tienes ventaja en tu siguiente ataque contra ese mismo objetivo." },
-      { title: "Daga (mano secundaria)", text: "+5 para impactar. 1d4 + 3 perforante (2d4 + 3 en critico). Ligera, sutil y arrojadiza (alcance 6/18 m). Maestria Mellar: al hacer el ataque extra de arma ligera, puedes hacerlo como parte de la accion de Atacar en vez de como accion adicional." },
-      { title: "Ataque furtivo (1d6)", text: "Una vez por turno, si impactas con la espada corta o la daga y tuviste ventaja (o un aliado esta a 1.5 m del objetivo), suma 1d6 de dano extra." },
-      { title: "Puntos de suerte (Afortunado)", text: "Tienes 2. Gasta 1 para darte ventaja en una tirada tuya (ataque, habilidad o salvacion) antes de ver el resultado, o para imponer desventaja a un enemigo que te ataca. Se recuperan en un descanso largo." },
-      { title: "Inspiracion heroica", text: "1 uso tras cada descanso largo. Gastala para darte ventaja en cualquier tirada tuya." },
-      { title: "Guia rapida de turno", text: "1) Muevete hasta 9 metros. 2) Ataca con la espada corta (accion). 3) Si es ligera y quieres, ataca tambien con la daga (accion adicional, sin sumar tu modificador al dano salvo que sea negativo). 4) Si impactaste con ventaja o un aliado esta pegado al objetivo, suma el Ataque furtivo una sola vez en el turno. 5) Si algo sale mal, considera gastar un punto de suerte." },
+      { title: "Hacha a dos manos", text: "+5 para impactar. 1d12 + 3 cortante. Pesada, a dos manos. Maestria Hender: si impactas, puedes hacer otro ataque contra una segunda criatura a 1,5 m del objetivo (sin sumar tu modificador al dano). Una vez por turno." },
+      { title: "Lanza", text: "+5 para impactar. 1d6 + 3 perforante (1d8 + 3 a dos manos). Arrojadiza 6/18 m. Maestria Debilitar: si impactas, el objetivo tiene desventaja en su siguiente tirada de ataque antes del inicio de tu proximo turno." },
+      { title: "Arco corto", text: "+4 para impactar. 1d6 + 2 perforante. Municion 24/96 m, a dos manos. Maestria Molestar: si impactas, tienes ventaja en tu siguiente ataque contra ese objetivo." },
+      { title: "Tomar aliento", text: "Accion adicional: 1d10 + 1 PG. 2 usos." },
     ],
-    photos: [],
-    sessionLog: [],
-    // Progresion 2024 de Picaro (nivel 1-15), con la subclase Asesino elegida en nivel 3.
-    // subclassAtLevel indica desde que nivel aplican los rasgos de subclase marcados como "subclass: true".
-    subclassName: "Asesino",
-    subclassFromLevel: 3,
-    classProgression: [
-      { level: 1, prof: 2, sneak: "1d6", features: [
-        { name: "Pericia", text: "Duplicas tu bono de competencia en 2 habilidades elegidas (LOST: Sigilo y Juego de Manos)." },
-        { name: "Ataque furtivo", text: "1d6 de dano extra, una vez por turno, en las condiciones ya vistas en Rasgos." },
-        { name: "Jerga de ladrones", text: "Conoces la jerga de ladrones y un idioma extra." },
-        { name: "Maestria con armas", text: "Puedes usar la maestria de 2 tipos de arma (LOST: espada corta y daga)." },
-      ]},
-      { level: 2, prof: 2, sneak: "1d6", features: [
-        { name: "Accion astuta", text: "Como accion adicional puedes Correr, Retirarte o Esconderte. Te vuelve mucho mas movil en combate." },
-      ]},
-      { level: 3, prof: 2, sneak: "2d6", subclass: true, features: [
-        { name: "Subclase: Asesino", text: "Eliges tu especializacion de Picaro. Desde aqui, cada nivel marcado con 'Asesino' abajo se suma automaticamente." },
-        { name: "Puntero certero", text: "Accion adicional: ventaja en tu proximo ataque si no te moviste este turno (tu velocidad baja a 0 el resto del turno)." },
-        { name: "Asesinar (Asesino)", text: "Ventaja en tiradas de iniciativa. En el primer asalto de cada combate tienes ventaja contra cualquiera que no haya actuado todavia, y si tu Ataque furtivo golpea ese asalto, sumas dano extra igual a tu nivel de Picaro." },
-        { name: "Herramientas de asesino (Asesino)", text: "Ganas un kit de disfraz y un kit de venenos, con competencia en ambos." },
-      ]},
-      { level: 4, prof: 2, sneak: "2d6", features: [
-        { name: "Mejora de caracteristica", text: "Subes 2 puntos de caracteristica (o los repartes en 2 caracteristicas), o tomas una dote. Se repite en 8, 10 y 12." },
-      ]},
-      { level: 5, prof: 3, sneak: "3d6", features: [
-        { name: "Golpe astuto", text: "Puedes sacrificar dados de Ataque furtivo para envenenar al objetivo (CD Constitucion), hacerlo caer (CD Destreza) o alejarte sin provocar ataque de oportunidad." },
-        { name: "Esquiva asombrosa", text: "Reaccion: reduces a la mitad el dano de un ataque que te acierte (que puedas ver)." },
-      ]},
-      { level: 6, prof: 3, sneak: "3d6", features: [
-        { name: "Pericia (otra vez)", text: "Duplicas el bono de competencia en 2 habilidades mas de tu eleccion." },
-      ]},
-      { level: 7, prof: 3, sneak: "4d6", features: [
-        { name: "Evasion", text: "En salvaciones de Destreza para mitad de dano: si salvas, no recibes nada; si fallas, solo la mitad." },
-        { name: "Talento fiable", text: "En pruebas de habilidad u herramienta donde tengas competencia, un resultado de 9 o menos en el d20 cuenta como 10." },
-      ]},
-      { level: 8, prof: 3, sneak: "4d6", features: [
-        { name: "Mejora de caracteristica", text: "Otra mejora de caracteristica o dote." },
-      ]},
-      { level: 9, prof: 4, sneak: "5d6", subclass: true, features: [
-        { name: "Pericia en infiltracion (Asesino)", text: "Mimica magistral: imitas el habla o la letra de alguien tras estudiarlo 1 hora. Punteria movil: Puntero certero ya no te deja a velocidad 0." },
-      ]},
-      { level: 10, prof: 4, sneak: "5d6", features: [
-        { name: "Mejora de caracteristica", text: "Otra mejora de caracteristica o dote." },
-      ]},
-      { level: 11, prof: 4, sneak: "6d6", features: [
-        { name: "Golpe astuto mejorado", text: "Puedes aplicar hasta 2 efectos de Golpe astuto a la vez en el mismo Ataque furtivo." },
-      ]},
-      { level: 12, prof: 4, sneak: "6d6", features: [
-        { name: "Mejora de caracteristica", text: "Otra mejora de caracteristica o dote." },
-      ]},
-      { level: 13, prof: 5, sneak: "7d6", subclass: true, features: [
-        { name: "Envenenar armas (Asesino)", text: "Cuando uses el efecto Veneno de tu Golpe astuto, el objetivo tambien recibe 2d6 de dano de veneno adicional que ignora resistencia." },
-      ]},
-      { level: 14, prof: 5, sneak: "7d6", features: [
-        { name: "Golpes traicioneros", text: "Nuevas opciones de Golpe astuto: Aturdir (limita sus acciones), Dejar inconsciente, o Cegar al objetivo." },
-      ]},
-      { level: 15, prof: 5, sneak: "8d6", features: [
-        { name: "Mente escurridiza", text: "Ganas competencia en las tiradas de salvacion de Sabiduria y Carisma." },
-      ]},
-    ],
-    stats: { level: 1, hp: 8, maxHp: 8, ac: 14, initiative: 3, speed: "9 metros", proficiency: 2, passivePerception: 13 },
-    attributes: { Fuerza: 8, Destreza: 17, Constitucion: 10, Inteligencia: 12, Sabiduria: 13, Carisma: 15 },
-    attacks: ["Espada corta +5 - 1d6 + 3 perforante", "Daga +5 - 1d4 + 3 perforante"],
-    resources: ["Ataque furtivo - 1d6 dano adicional, una vez por turno", "Puntos de suerte - 2 (dote Afortunado)", "Inspiracion heroica - 1 uso tras descanso largo (rasgo humano)"],
-    // Equipo inicial segun PHB 2024: Picaro (opcion A) + trasfondo Charlatan (opcion A).
+    photos: [], sessionLog: [],
+    stats: { level: 1, hp: 12, maxHp: 12, ac: 16, initiative: 2, speed: "9 metros", proficiency: 2, passivePerception: 12 },
+    attributes: { Fuerza: 17, Destreza: 14, Constitucion: 14, Inteligencia: 12, Sabiduria: 10, Carisma: 8 },
+    attacks: ["Hacha a dos manos +5 - 1d12 + 3 cortante (Hender)", "Lanza +5 - 1d6 + 3 perforante (Debilitar)", "Arco corto +4 - 1d6 + 2 perforante (Molestar)"],
+    resources: ["Tomar aliento - 2 usos (1d10 + 1 PG)", "Atacante salvaje - 1 vez por turno", "Resistencia al fuego"],
     inventory: [
-      ["espada-corta", "Espada corta", 1, "Equipo", "1d6 perforante. Ligera, sutil. Maestria: Molestar (ventaja en el siguiente ataque contra el mismo objetivo).", "main-hand", 2, 10],
-      ["daga", "Daga", 1, "Equipo", "1d4 perforante. Arrojadiza (alcance 6/18 m), ligera, sutil. Maestria: Mellar.", "off-hand", 1, 2],
-      ["daga-repuesto", "Daga (de repuesto)", 1, "Equipo", "1d4 perforante. Arrojadiza (alcance 6/18 m), ligera, sutil. Maestria: Mellar. Una segunda daga sin equipar, guardada como repuesto.", "off-hand", 1, 2],
-      ["armadura-cuero", "Armadura de cuero", 1, "Equipo", "CA 11 + Des. Ligera.", "armor", 10, 10],
-      ["arco-corto", "Arco corto", 1, "Equipo", "1d6 perforante. Municion (24/96 m), a dos manos.", "two-hands", 2, 25],
+      ["gran-hacha", "Hacha a dos manos", 1, "Equipo", "1d12 cortante. A dos manos, pesada. Maestría: Hender. " + POR_CONFIRMAR, "two-hands", 7, 30],
+      ["cota-malla", "Cota de malla", 1, "Equipo", "Armadura pesada. CA 16. Fuerza 13 (si no, -3 m de velocidad). Desventaja en Sigilo. 10 minutos para ponerla, 5 para quitarla.", "armor", 55, 75],
+      ["lanza", "Lanza", 1, "Equipo", "1d6 perforante. Arrojadiza (alcance 6/18), versátil (1d8). Maestría: Debilitar.", "main-hand", 3, 1],
+      ["arco-corto", "Arco corto", 1, "Equipo", "1d6 perforante. A dos manos, munición (alcance 24/96; flecha). Maestría: Molestar.", "two-hands", 2, 25],
+      ["flecha", "Flecha", 20, "Consumible", "Municion para arco. Se venden 20 por 1 PO. Tras el combate recuperas la mitad de las usadas.", "other", 0.05, 0.05],
       ["aljaba", "Aljaba", 1, "Utilidad", "Contiene hasta 20 flechas.", "back", 1, 1],
-      ["flechas", "Flechas (20)", 1, "Consumible", "Municion para arco corto o largo. 1 PO por 20.", "other", 0.05, 1],
-      ["herr-ladron", "Herramientas de ladron", 1, "Utilidad", "Ganzuas y herramientas para cerraduras y trampas.", "other", 1, 25],
-      ["mochila", "Mochila", 1, "Utilidad", "Capacidad: 30 lb o 0.03 m3.", "other", 5, 2],
-      ["cuerda-canamo", "Cuerda de canamo (50 pies)", 1, "Consumible", "Aguanta 1.000 lb. Se gasta con el uso.", "other", 0.2, 1],
-      ["campana", "Campana", 1, "Utilidad", "Campana simple de metal.", "other", 0, 1],
-      ["vela", "Vela", 5, "Consumible", "Luz tenue 1.5 m. Dura 1 hora.", "other", 0, 0.01],
-      ["palanca", "Palanca", 1, "Utilidad", "+4 en pruebas de Fuerza para abrir puertas o levantar objetos.", "other", 5, 2],
-      ["martillo", "Martillo", 1, "Utilidad", "Clava pitones y realiza reparaciones basicas.", "other", 3, 1],
-      ["piton", "Piton", 10, "Consumible", "Clavo de hierro para asegurar cuerda.", "other", 0.25, 0.05],
-      ["linterna-sorda", "Linterna sorda", 1, "Utilidad", "Esfera de 6 m de luz brillante y 6 m de tenue. 6 horas por frasco de aceite.", "other", 2, 5],
-      ["aceite-frasco", "Aceite (frasco)", 2, "Consumible", "Inflige 5 de fuego adicional si el objetivo recibe dano de fuego en 1 minuto. Cubre 5 pies cuadrados.", "other", 1, 0.1],
-      ["raciones", "Raciones (1 dia)", 5, "Consumible", "Comida seca para un dia de viaje.", "other", 2, 0.5],
-      ["yesquero", "Yesquero", 1, "Utilidad", "Encender fuego en 1 accion (o 1 min si falla).", "other", 1, 0.5],
-      ["odre", "Odre", 1, "Utilidad", "Capacidad: 4 litros.", "other", 5, 0.2],
-      ["kit-falsificacion", "Kit de falsificacion", 1, "Utilidad", "Herramienta del trasfondo Charlatan. CD 15 para imitar la letra de otra persona (10 palabras o menos), CD 20 para duplicar un sello de cera.", "other", 5, 15],
-      ["ropas-disfraz", "Ropas de disfraz", 1, "Equipo", "Ropa variada para crear disfraces.", "other", 3, 1],
-      ["ropa-calidad", "Ropa de calidad", 1, "Equipo", "Vestimenta elegante y refinada. Sirve para presentarte en circulos altos o hacerte pasar por alguien de una clase social mas alta.", "body", 6, 15],
+      ["set-juego", "Set de juego", 1, "Utilidad", "El juego en el que tiene competencia (por confirmar cual).", "other", 0, 0.1],
+      ["utiles-sanador", "Utiles de sanador", 1, "Utilidad", "10 usos. Accion de utilizar: estabilizas a una criatura a 0 PG sin prueba de Sab (Medicina).", "other", 3, 5],
+      ["ropa-viajero", "Ropas de viaje", 1, "Equipo", "Prendas resistentes para viajar por distintos entornos.", "body", 4, 2],
     ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 23, ppt: 0 },
-    equipped: ["espada-corta", "daga", "armadura-cuero"],
+    currency: { pc: 0, pp: 0, pe: 0, po: 14, ppt: 0 },
+    equipped: ["gran-hacha", "cota-malla", "ropa-viajero"],
     recommendations: [],
-    memories: [
-      "La Casa Prideseek se gano la nobleza en el campo de batalla, y las casas antiguas nunca se lo perdonaron.",
-      "Perdio a su familia y los lentes magicos que ocultaban sus ojos la misma noche: sin ellos, su marca de pacto demoniaco quedo a la vista de todos.",
-      "El ex-espia Mordai Renner lo encontro escondiendose y lo entreno en sigilo y engano durante anos.",
-      "Hoy responde solo a 'LOST'. Viaja con un grupo de aventureros por conveniencia, no por ideales.",
+    memories: ["Mato a su senor para impedir el sacrificio de su hija, pero no logro salvarla.", "Su antiguo pueblo lo persigue como traidor.", "Su unico proposito es encontrar a su hija."],
+  },
+  {
+    id: "kolin", name: "Kolin", player: "", initials: "KO", identity: "Paladin humano",
+    portrait: "portrait-kolin.svg",
+    appearance: "Por completar.",
+    story: "Paladin y agente de la Novena Pluma, diestra con dos cimitarras y con magia arcana aprendida por su cuenta.",
+    condition: "Sin condiciones. Su CA 16 cuenta Armadura de mago (13 + Destreza); no tiene armadura en su equipo.",
+    languages: ["Comun"],
+    backgroundName: "Agente de la Novena Pluma",
+    backgroundText: "Trasfondo propio del personaje. Por completar con el jugador.",
+    traits: [
+      { group: "Humano", name: "Diestro", text: "Competencia en una habilidad adicional a tu eleccion." },
+      { group: "Humano", name: "Ingenioso", text: "Obtienes Inspiracion heroica al terminar un descanso largo." },
+      { group: "Humano", name: "Versatil", text: "Una dote de origen adicional a tu eleccion." },
+      { group: "Paladin", name: "Imponer las manos", text: "Reserva de 5 PG. Accion adicional: tocas a una criatura y le devuelves PG de la reserva. Gastar 5 PG cura el estado envenenado." },
+      { group: "Paladin", name: "Lanzamiento de conjuros", text: "Carisma. CD 12, ataque de conjuro +4. 2 espacios de nivel 1. Preparados: Curar heridas y Favor divino." },
+      { group: "Paladin", name: "Maestria con armas", text: "Puedes usar la maestria de 2 tipos de arma." },
+      { group: "Dote", name: "Iniciado en la magia", text: "Trucos Guardia de cuchillas e Ilusion menor; conjuro Armadura de mago, gratis 1 vez por descanso largo." },
+      { group: "Dote", name: "Infiltrador arcano", text: "Truco Amistad. Puedes realizar la accion Esquivar como accion adicional." },
     ],
+    savingThrows: { Fuerza: -1, Destreza: 3, Constitucion: 2, Inteligencia: 1, Sabiduria: 2, Carisma: 4 },
+    skills: buildSkills([3, -1, 3, 2, 1, 2, 4, 1, 5, 0, 1, 0, 0, 4, 1, 5, 0, 0], ["Conocimiento arcano", "Intimidacion", "Juego de Manos", "Persuasion", "Sigilo"]),
+    combatActions: [
+      { title: "Cimitarra", text: "+5 para impactar. 1d6 + 3 cortante. Ligera, sutil. Maestria Mellar: el ataque extra con arma ligera puede ser parte de la accion de Atacar en vez de accion adicional." },
+      { title: "Segunda cimitarra (arma ligera)", text: "+5 para impactar. 1d6 cortante (sin sumar modificador al dano)." },
+      { title: "Favor divino", text: "Accion adicional, 1 minuto: tus ataques con arma infligen 1d4 radiante extra." },
+      { title: "Imponer las manos", text: "Accion adicional: cura de una reserva de 5 PG." },
+    ],
+    photos: [], sessionLog: [],
+    stats: { level: 1, hp: 12, maxHp: 12, ac: 16, initiative: 3, speed: "9 metros", proficiency: 2, passivePerception: 10 },
+    attributes: { Fuerza: 8, Destreza: 17, Constitucion: 14, Inteligencia: 12, Sabiduria: 10, Carisma: 14 },
+    attacks: ["Cimitarra +5 - 1d6 + 3 cortante (Mellar)", "Segunda cimitarra +5 - 1d6 cortante"],
+    resources: ["Imponer las manos - reserva de 5 PG", "Espacios de conjuro nivel 1 - 2", "Armadura de mago - 1 gratis por descanso largo", "Inspiracion heroica - tras descanso largo"],
+    inventory: [
+      ["cimitarra", "Cimitarra", 2, "Equipo", "1d6 cortante. Ligera, sutil. Maestría: Mellar. " + POR_CONFIRMAR, "main-hand", 3, 25],
+      ["herr-ladron", "Herramientas de ladron", 1, "Utilidad", "Destreza. Utilizar: forzar una cerradura (CD 15) o desarmar una trampa (CD 15).", "other", 1, 25],
+      ["mochila", "Mochila", 1, "Utilidad", "Soporta hasta 15 kg en 30 l. Tambien sirve de alforja.", "other", 5, 2],
+      ["bolas-metal", "Bolas de metal (bolsa)", 1, "Utilidad", "Accion de utilizar: cubren un cuadrado de 3 m a 3 m o menos de ti. Quien entre por primera vez en un turno: salvacion de Des CD 10 o cae derribado.", "other", 2, 1],
+      ["campana", "Campana", 1, "Utilidad", "Accion de utilizar: suena hasta 18 m de distancia.", "other", 0, 1],
+      ["vela", "Vela", 10, "Consumible", "Luz brillante 1,5 m y tenue 1,5 m mas. Dura 1 hora.", "other", 0, 0.01],
+      ["palanca", "Palanqueta", 1, "Utilidad", "Ventaja en las pruebas de Fuerza en que se pueda hacer palanca.", "other", 5, 2],
+      ["linterna-sorda", "Linterna sorda", 1, "Utilidad", "Quema aceite: luz brillante en 9 m y tenue 9 m mas. Accion adicional: tapada, solo luz tenue en 1,5 m. Un frasco dura 6 horas.", "other", 2, 5],
+      ["aceite-frasco", "Aceite (frasco)", 7, "Consumible", "Combustible: 6 horas en lampara o linterna. Atacar: cambias un ataque por lanzarlo a 6 m (salvacion de Des); si el empapado sufre dano de fuego en 1 minuto, +5 de fuego.", "other", 1, 0.1],
+      ["racion", "Raciones (1 dia)", 5, "Consumible", "Cecina, fruta seca, galletas y frutos secos para un dia.", "other", 2, 0.5],
+      ["cuerda-canamo", "Cuerda (15 m)", 1, "Utilidad", "Nudo: Des (Juego de manos) CD 10. Romperla: Fue (Atletismo) CD 20. Sirve para atar a una criatura agarrada, apresada o incapacitada.", "other", 5, 1],
+      ["yesquero", "Yesquero", 1, "Utilidad", "Accion adicional: prende una antorcha, lampara, linterna o vela. Cualquier otro fuego: 1 minuto.", "other", 1, 0.5],
+      ["odre", "Cantimplora", 1, "Utilidad", "Caben 2 l de liquido (pesa 2,5 kg llena).", "other", 5, 0.2],
+    ],
+    currency: { pc: 0, pp: 0, pe: 0, po: 59, ppt: 0 },
+    equipped: ["cimitarra"],
+    recommendations: [],
+    memories: ["Agente de la Novena Pluma."],
+  },
+  {
+    id: "rokudan", name: "Rokūdan", player: "dotseba", initials: "RO", identity: "Bardo enano",
+    portrait: "portrait-rokudan.svg",
+    appearance: "Enano pelirrojo de barba trenzada, risa estruendosa y un laud siempre a mano.",
+    story: "Sexto hijo de Chronodan, la excepcion ruidosa de un clan enano solemne. Prefiere las canciones de taberna a las genealogias, y la improvisacion a los planes serios.",
+    condition: "Sin condiciones.",
+    alignment: "Caotico neutral",
+    languages: ["Comun", "Enano", "Orco"],
+    backgroundName: "Hijo de Chronodan",
+    backgroundText: "Crecio entre martillos y forjas en las profundidades de las montanas, pero aprendio mas de los comerciantes de los valles que de su propio clan.",
+    storyLong: [
+      { title: "El sexto hijo", text: "Rokūdan, sexto hijo de Chronodan, fue la excepcion ruidosa desde el dia en que aprendio a golpear dos cucharas de hierro para llevar el ritmo de las martilladas de su padre." },
+      { title: "Una vida improvisada", text: "Su caracter caotico no nacio de la maldad, sino de una alergia profunda a las reglas rigidas. Para el, la vida es una melodia improvisada: una puerta cerrada es una cerradura interesante, y una sala tensa se desarma con una copla irreverente." },
+    ],
+    traits: [
+      { group: "Enano", name: "Vision en la oscuridad", text: "Ves en la oscuridad hasta 36 metros." },
+      { group: "Enano", name: "Afinidad con la piedra", text: "Accion adicional: sientes vibraciones a 18 m durante 10 minutos, si estas sobre piedra." },
+      { group: "Enano", name: "Resistencia enana", text: "Resistencia al dano de veneno y ventaja en salvaciones contra el estado envenenado." },
+      { group: "Enano", name: "Dureza enana", text: "+1 PG maximo por nivel (ya incluido)." },
+      { group: "Bardo", name: "Inspiracion bardica", text: "Accion adicional: das un d6 a una criatura a 18 m; cuando falle una prueba de d20 puede sumarlo. 3 usos por descanso largo." },
+      { group: "Bardo", name: "Lanzamiento de conjuros", text: "Carisma. CD 13, ataque de conjuro +5. 2 espacios de nivel 1. Trucos: Burla danina, Guardia de cuchillas. Preparados: Curar heridas, Detectar magia, Dormir, Zancada prodigiosa." },
+      { group: "Dote", name: "Iniciado en la magia (mago)", text: "Trucos Luz y Mano de mago; conjuro Escudo, gratis 1 vez por descanso largo." },
+    ],
+    savingThrows: { Fuerza: -1, Destreza: 5, Constitucion: 1, Inteligencia: 0, Sabiduria: 1, Carisma: 5 },
+    skills: buildSkills([3, -1, 0, 5, 0, 5, 5, 0, 3, 1, 0, 3, 1, 5, 0, 3, 1, 1], ["Engano", "Interpretacion", "Intimidacion", "Percepcion", "Persuasion"]),
+    combatActions: [
+      { title: "Ballesta ligera", text: "+5 para impactar. 1d8 + 3 perforante. Municion 24/96 m, a dos manos, recarga." },
+      { title: "Baston", text: "+1 para impactar. 1d6 - 1 contundente (1d8 - 1 a dos manos). Usa Fuerza." },
+      { title: "Martillo ligero", text: "+1 para impactar. 1d4 - 1 contundente. Arrojadizo 6/18 m. Usa Fuerza." },
+      { title: "Burla danina", text: "Truco, 18 m: salvacion de Sabiduria CD 13 o 1d6 psiquico y desventaja en su siguiente ataque." },
+      { title: "Inspiracion bardica", text: "Accion adicional: d6 a un aliado a 18 m. 3 usos." },
+    ],
+    photos: [], sessionLog: [],
+    stats: { level: 1, hp: 10, maxHp: 10, ac: 15, initiative: 3, speed: "9 metros", proficiency: 2, passivePerception: 13 },
+    attributes: { Fuerza: 8, Destreza: 16, Constitucion: 13, Inteligencia: 10, Sabiduria: 12, Carisma: 16 },
+    attacks: ["Ballesta ligera +5 - 1d8 + 3 perforante", "Baston +1 - 1d6 - 1 contundente", "Martillo ligero +1 - 1d4 - 1 contundente"],
+    resources: ["Inspiracion bardica - 3 usos (d6)", "Espacios de conjuro nivel 1 - 2", "Escudo - 1 gratis por descanso largo", "Resistencia al veneno"],
+    inventory: [
+      ["cuero-tachonado", "Armadura de cuero tachonado", 1, "Equipo", "Armadura ligera. CA 12 + mod. por Des. 1 minuto para ponerla o quitarla.", "armor", 13, 45],
+      ["ballesta-ligera", "Ballesta ligera", 1, "Equipo", "1d8 perforante. A dos manos, munición (alcance 24/96; virote), recarga. Maestría: Ralentizar. " + POR_CONFIRMAR, "two-hands", 5, 25],
+      ["baston", "Baston", 1, "Equipo", "1d6 contundente. Versátil (1d8). Maestría: Derribar. " + POR_CONFIRMAR, "main-hand", 4, 0.2],
+      ["martillo-ligero", "Martillo ligero", 1, "Equipo", "1d4 contundente. Arrojadizo (alcance 6/18), ligero. Maestría: Mellar.", "main-hand", 2, 2],
+      ["herr-soplador", "Herramientas de soplador de vidrio", 1, "Utilidad", "Inteligencia. Utilizar: saber que contuvo un objeto de vidrio en las ultimas 24 horas (CD 15). Fabricar: botella de cristal, catalejo, lupa, vial.", "other", 5, 30],
+      ["aceite-frasco", "Aceite (frasco)", 3, "Consumible", "Combustible: 6 horas en lampara o linterna. Atacar: cambias un ataque por lanzarlo a 6 m (salvacion de Des); si el empapado sufre dano de fuego en 1 minuto, +5 de fuego.", "other", 1, 0.1],
+      ["odre", "Cantimplora", 1, "Utilidad", "Caben 2 l de liquido (pesa 2,5 kg llena).", "other", 5, 0.2],
+      ["lampara", "Lampara", 1, "Utilidad", "Quema aceite: luz brillante en 4,5 m y tenue 9 m mas. Un frasco dura 6 horas.", "other", 1, 0.5],
+      ["ropa-calidad", "Ropas de calidad", 1, "Equipo", "Telas caras y detalles elaborados. Algunos eventos y lugares solo admiten gente vestida asi.", "body", 6, 15],
+    ],
+    currency: { pc: 0, pp: 0, pe: 0, po: 2, ppt: 0 },
+    equipped: ["cuero-tachonado", "ballesta-ligera", "ropa-calidad"],
+    recommendations: [],
+    memories: ["Sexto hijo de Chronodan.", "Aprendio a llevar el ritmo con dos cucharas de hierro en la forja de su padre.", "Prefiere las historias de taberna a las genealogias de su clan."],
+  },
+  {
+    id: "gromar", name: "Gromar", player: "", initials: "GR", identity: "Druida goliat",
+    portrait: "portrait-gromar.svg",
+    appearance: "Goliat de 2,30 metros, piel grisacea, cabello largo y oscuro, ojos verdes y marcas tribales. Usa armadura de escamas, escudo y un baston de madera nudosa.",
+    story: "Antiguo guia de viajeros en montanas y bosques. Su conexion con la naturaleza lo volvio druida, y se hizo aventurero para conocer nuevos territorios y proteger el equilibrio natural.",
+    condition: "Sin condiciones. Falta elegir el beneficio de Linaje gigante.",
+    languages: ["Comun", "Gigante", "Elfico", "Druidico"],
+    backgroundName: "Guia",
+    backgroundText: "Guio a viajeros por regiones montanosas y bosques. Su trasfondo le da la dote Iniciado en la magia (druida).",
+    storyLong: [
+      { title: "El guia", text: "Anteriormente se desempenaba como guia de viajeros en regiones montanosas y bosques. Su estrecha conexion con la naturaleza le permitio desarrollar habilidades druidicas." },
+      { title: "Por que viaja", text: "Decidio convertirse en aventurero para conocer nuevos territorios, comprender sus misterios y proteger el equilibrio natural." },
+      { title: "Como es", text: "Tranquilo, observador, pragmatico y paciente. Cree que la naturaleza requiere equilibrio, no dominio, y entiende mejor a la naturaleza que a las personas. En combate prefiere inmovilizar y debilitar a sus enemigos." },
+    ],
+    traits: [
+      { group: "Goliat", name: "Constitucion poderosa", text: "Ventaja en pruebas para terminar el estado agarrado. Para tu capacidad de carga cuentas como un tamano mas grande (ya aplicado)." },
+      { group: "Goliat", name: "Linaje gigante", text: "Por elegir: un beneficio de tus ancestros gigantes, usable tantas veces como tu bonificador de competencia por descanso largo." },
+      { group: "Goliat", name: "Forma grande", text: "Desde nivel 5." },
+      { group: "Druida", name: "Druidico", text: "Conoces el idioma secreto de los druidas y puedes dejar mensajes ocultos en el." },
+      { group: "Druida", name: "Orden primigenia: Guardian", text: "Competencia con armas marciales y armadura intermedia." },
+      { group: "Druida", name: "Lanzamiento de conjuros", text: "Sabiduria. CD 13, ataque de conjuro +5. 2 espacios de nivel 1. Trucos: Crear llama, Latigo de espinas. Preparados: Enmaranar, Fuego feerico, Hablar con los animales, Ola atronadora." },
+      { group: "Dote", name: "Iniciado en la magia (druida)", text: "Trucos Guia y Shillelagh; conjuro Palabra de curacion, gratis 1 vez por descanso largo." },
+    ],
+    savingThrows: { Fuerza: -1, Destreza: 2, Constitucion: 2, Inteligencia: 3, Sabiduria: 5, Carisma: 0 },
+    skills: buildSkills([2, -1, 1, 0, 1, 0, 0, 1, 2, 3, 3, 5, 3, 0, 1, 4, 5, 3], ["Naturaleza", "Percepcion", "Sigilo", "Supervivencia"]),
+    combatActions: [
+      { title: "Baston con Shillelagh", text: "Accion adicional para activar, 1 minuto. +5 para impactar. 1d8 + 3 contundente o de fuerza." },
+      { title: "Baston", text: "+1 para impactar. 1d6 - 1 contundente (1d8 - 1 a dos manos)." },
+      { title: "Latigo de espinas", text: "Truco, 9 m. +5 ataque de conjuro. 1d6 perforante y atraes al objetivo 3 m hacia ti." },
+      { title: "Crear llama", text: "Truco. +5 ataque de conjuro a 18 m. 1d8 fuego." },
+      { title: "Enmaranar", text: "Nivel 1, concentracion. Area de 6 m: salvacion de Fuerza CD 13 o queda apresado." },
+    ],
+    photos: [], sessionLog: [],
+    stats: { level: 1, hp: 10, maxHp: 10, ac: 18, initiative: 2, speed: "10,5 metros", proficiency: 2, passivePerception: 15 },
+    attributes: { Fuerza: 8, Destreza: 14, Constitucion: 14, Inteligencia: 12, Sabiduria: 17, Carisma: 10 },
+    carryMultiplier: 2,
+    attacks: ["Baston con Shillelagh +5 - 1d8 + 3 contundente", "Latigo de espinas +5 - 1d6 perforante", "Crear llama +5 - 1d8 fuego"],
+    resources: ["Espacios de conjuro nivel 1 - 2", "Palabra de curacion - 1 gratis por descanso largo", "Linaje gigante - 2 usos (por elegir)"],
+    inventory: [
+      ["baston", "Baston", 1, "Equipo", "1d6 contundente. Versátil (1d8). Maestría: Derribar. " + POR_CONFIRMAR, "main-hand", 4, 0.2],
+      ["cota-escamas", "Cota de escamas", 1, "Equipo", "Armadura media. CA 14 + mod. por Des (max. 2). Desventaja en Sigilo. 5 minutos para ponerla, 1 para quitarla.", "armor", 45, 50],
+      ["escudo", "Escudo", 1, "Equipo", "+2 a la CA. Ponerlo o quitarlo: accion de utilizar.", "shield", 6, 10],
+      ["mochila", "Mochila", 1, "Utilidad", "Soporta hasta 15 kg en 30 l. Tambien sirve de alforja.", "other", 5, 2],
+      ["petate", "Petate", 1, "Utilidad", "Dentro de el superas automaticamente las salvaciones contra el frio extremo.", "other", 7, 1],
+      ["antorcha", "Antorcha", 10, "Consumible", "Arde 1 hora: luz brillante en 6 m y tenue 6 m mas. Puedes atacar con ella como arma sencilla: 1 de dano de fuego.", "other", 1, 0.01],
+      ["racion", "Raciones (1 dia)", 10, "Consumible", "Cecina, fruta seca, galletas y frutos secos para un dia.", "other", 2, 0.5],
+      ["cuerda-canamo", "Cuerda (15 m)", 1, "Utilidad", "Nudo: Des (Juego de manos) CD 10. Romperla: Fue (Atletismo) CD 20. Sirve para atar a una criatura agarrada, apresada o incapacitada.", "other", 5, 1],
+      ["yesquero", "Yesquero", 1, "Utilidad", "Accion adicional: prende una antorcha, lampara, linterna o vela. Cualquier otro fuego: 1 minuto.", "other", 1, 0.5],
+      ["odre", "Cantimplora", 1, "Utilidad", "Caben 2 l de liquido (pesa 2,5 kg llena).", "other", 5, 0.2],
+      ["aceite-frasco", "Aceite (frasco)", 5, "Consumible", "Combustible: 6 horas en lampara o linterna. Atacar: cambias un ataque por lanzarlo a 6 m (salvacion de Des); si el empapado sufre dano de fuego en 1 minuto, +5 de fuego.", "other", 1, 0.1],
+      ["utiles-sanador", "Utiles de sanador", 1, "Utilidad", "10 usos. Accion de utilizar: estabilizas a una criatura a 0 PG sin prueba de Sab (Medicina).", "other", 3, 5],
+      ["espejo", "Espejo", 1, "Utilidad", "Espejito de acero: para mirar por las esquinas o reflejar la luz como senal.", "other", 0.5, 5],
+      ["linterna-sorda", "Linterna sorda", 1, "Utilidad", "Quema aceite: luz brillante en 9 m y tenue 9 m mas. Accion adicional: tapada, solo luz tenue en 1,5 m. Un frasco dura 6 horas.", "other", 2, 5],
+      ["abrojos", "Abrojos (bolsa)", 1, "Utilidad", "Accion de utilizar: cubren un cuadrado de 1,5 m a 1,5 m o menos de ti. Quien entre por primera vez en un turno: salvacion de Des CD 15 o 1 perforante y velocidad 0 hasta el inicio de su siguiente turno.", "other", 2, 1],
+      ["bolas-metal", "Bolas de metal (bolsa)", 1, "Utilidad", "Accion de utilizar: cubren un cuadrado de 3 m a 3 m o menos de ti. Quien entre por primera vez en un turno: salvacion de Des CD 10 o cae derribado.", "other", 2, 1],
+      ["red", "Red", 1, "Equipo", "Atacar: cambias un ataque por lanzarla a 4,5 m; salvacion de Des (CD 8 + Des + competencia) o queda apresado. Liberarse: accion y Fue (Atletismo) CD 10.", "main-hand", 3, 1],
+      ["ropa-viajero", "Ropas de viaje", 1, "Equipo", "Prendas resistentes para viajar por distintos entornos.", "body", 4, 2],
+    ],
+    currency: { pc: 0, pp: 5, pe: 0, po: 4, ppt: 0 },
+    equipped: ["baston", "cota-escamas", "escudo", "ropa-viajero"],
+    recommendations: [],
+    memories: ["Fue guia de viajeros en montanas y bosques.", "Siente especial respeto por los bosques y las montanas.", "Comprende mejor a la naturaleza que a las personas."],
   },
 ];
 
-function loadLocalCampaignState() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(LOCAL_CAMPAIGN_STORAGE_KEY));
-    if (saved?.characters?.length) return mergeLocalCampaignState(saved);
-  } catch { /* fall through to a fresh template below */ }
-  return { characters: clone(otraCampanaCharacters), activity: {} };
-}
-// Backfills any new template fields (equipo nuevo, ficha extendida, etc.) onto una
-// campana local ya guardada, sin tocar lo que el jugador ya tiene o ya edito.
-function mergeLocalCampaignState(saved) {
-  saved.characters = otraCampanaCharacters.map((template) => {
-    const stored = saved.characters.find((c) => c.id === template.id);
-    if (!stored) return clone(template);
-    const merged = { ...clone(template), ...stored };
-    const storedIds = new Set((stored.inventory || []).map((i) => i[0]));
-    const missingItems = (template.inventory || []).filter((i) => !storedIds.has(i[0])).map((i) => clone(i));
-    merged.inventory = [...(stored.inventory || []), ...missingItems];
-    merged.equipped = stored.equipped || template.equipped;
-    merged.currency = stored.currency || template.currency;
-    merged.photos = stored.photos || [];
-    merged.sessionLog = stored.sessionLog || [];
-    // Migracion puntual: antes la daga de repuesto se guardaba como qty 2 en el mismo id
-    // "daga" (marcando todo el stack como equipado, lo cual no tiene sentido). Si una
-    // partida vieja todavia trae eso, la recortamos a 1 ahora que el repuesto es su propio item.
-    const dagaEntry = merged.inventory.find((i) => i[0] === "daga");
-    if (dagaEntry && dagaEntry[2] > 1) dagaEntry[2] = 1;
-    return merged;
-  });
-  return saved;
-}
-function saveLocalCampaignState() {
-  localStorage.setItem(LOCAL_CAMPAIGN_STORAGE_KEY, JSON.stringify(state));
-}
+const retiredItems = {};
+
+// Antes existia una segunda campana local (Tyranny of Dragons). Se elimino: la app usa
+// una sola campana compartida. activeCampaignId queda fijo para no tocar el resto del codigo.
+let activeCampaignId = "main";
 // True when the current session should have DM-level item/currency controls:
 // either an actual DM in the main campaign, or anyone at all in a solo local campaign.
 function hasDMPowers() { return window._isDM || activeCampaignId !== "main"; }
@@ -1313,6 +1195,11 @@ function mergeCurrency(initialCurrency, stored) {
 }
 function equipmentSlot(item) { return SLOT_BY_ITEM[item[0]] || item[5] || "other"; }
 function itemWeight(item) { return item[6] ?? WEIGHT_BY_ITEM[item[0]] ?? 0; }
+// Fuerza x 15 lb. carryMultiplier = 2 para quien cuenta como un tamano mas grande
+// (Constitucion poderosa del goliat).
+function carryCapacity(ch) {
+  return (ch.attributes?.Fuerza || 10) * 15 * (ch.carryMultiplier || 1);
+}
 function carriedWeight(currentCharacter) {
   const equipmentWeight = currentCharacter.inventory.reduce((total, item) => total + itemWeight(item) * item[2], 0);
   const coinCount = Object.values(currentCharacter.currency || EMPTY_CURRENCY).reduce((total, value) => total + value, 0);
@@ -1378,6 +1265,8 @@ function mergeInventory(characterId, initialInventory, storedInventory) {
 }
 // saveState defined above with Firebase support
 function character() { return state.characters.find((item) => item.id === activeCharacterId); }
+// Minusculas y sin tildes, para que "baston" encuentre "Bastón".
+function foldText(value = "") { return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
 function escapeHtml(value = "") {
   const element = document.createElement("div");
   element.textContent = String(value);
@@ -1477,7 +1366,7 @@ function renderDMShopPanel() {
     const items = shop.defaultItems.map(([itemId, defaultQty]) => {
       const dbItem = ITEM_DATABASE.find(([id]) => id === itemId);
       if (!dbItem) return "";
-      const s = stock[itemId] || { qty: defaultQty, price: dbItem[4] || 0, coin: "po" };
+      const s = stock[itemId] || { qty: defaultQty, ...defaultShopPrice(dbItem[4], itemId) };
       const coin = s.coin || "po";
       return `<div class="dm-stock-row">
         <span style="flex:1;font-size:.8rem;color:var(--muted)">${escapeHtml(dbItem[1])}</span>
@@ -1519,8 +1408,7 @@ function renderDMShopPanel() {
           SHOP_TYPES[shopId].defaultItems.forEach(([itemId, defaultQty]) => {
             const dbItem = ITEM_DATABASE.find(([id]) => id === itemId);
             if (dbItem) {
-              const price = dbItem[4] || 0;
-              ns.shopStock[shopId][itemId] = { qty: defaultQty, price, coin: defaultCoinFor(price, itemId) };
+              ns.shopStock[shopId][itemId] = { qty: defaultQty, ...defaultShopPrice(dbItem[4], itemId) };
             }
           });
         }
@@ -1554,8 +1442,7 @@ function renderDMShopPanel() {
       SHOP_TYPES[shopId].defaultItems.forEach(([itemId, defaultQty]) => {
         const dbItem = ITEM_DATABASE.find(([id]) => id === itemId);
         if (dbItem) {
-          const price = dbItem[4] || 0;
-          ns.shopStock[shopId][itemId] = { qty: defaultQty, price, coin: defaultCoinFor(price, itemId) };
+          ns.shopStock[shopId][itemId] = { qty: defaultQty, ...defaultShopPrice(dbItem[4], itemId) };
         }
       });
       shopState = ns;
@@ -1569,18 +1456,9 @@ function renderDMShopPanel() {
 function renderHome() {
   // Campaign switcher — lets you jump between the main (shared) campaign and your
   // own solo local one without reloading the page.
+  // Ya no hay segunda campana: el selector queda vacio.
   const switcherEl = document.querySelector("#campaign-switcher");
-  if (switcherEl) {
-    // The solo campaign is only selectable from the DM/admin account — other players
-    // sharing this link never see the tab at all.
-    const otherCampaignBtn = window._isDM
-      ? `<button class="campaign-btn${activeCampaignId === "local" ? " active" : ""}" data-campaign="local" type="button">${escapeHtml(LOCAL_CAMPAIGN_NAME)}</button>`
-      : "";
-    switcherEl.innerHTML = `
-      <button class="campaign-btn${activeCampaignId === "main" ? " active" : ""}" data-campaign="main" type="button">La Ciudadela Sombria</button>
-      ${otherCampaignBtn}
-    `;
-  }
+  if (switcherEl) switcherEl.innerHTML = "";
   // Show DM panel button if logged in as DM — the DM role only exists in the main campaign.
   const existingDMBtn = document.querySelector("#dm-home-btn");
   if (existingDMBtn) existingDMBtn.remove();
@@ -1604,7 +1482,7 @@ function renderHome() {
   document.querySelector("#character-grid").innerHTML = state.characters.map((item) => {
     const firstName = escapeHtml(item.name.split(" ")[0]);
     const weight = carriedWeight(item);
-    const capacity = (item.attributes?.Fuerza || 10) * 15;
+    const capacity = carryCapacity(item);
     const weightPct = capacity ? Math.min(100, (weight / capacity) * 100) : 0;
     const weightLevel = weightPct >= 90 ? "danger" : weightPct >= 75 ? "warn" : "";
     return `
@@ -1734,7 +1612,7 @@ function renderDMTradePanel() {
     const q = e.target.value.toLowerCase().trim();
     const resultsEl = document.querySelector("#dm-trade-search-results");
     if (!q || q.length < 2) { resultsEl.classList.add("hidden"); return; }
-    const matches = ITEM_DATABASE.filter(([,name]) => name.toLowerCase().includes(q)).slice(0, 8);
+    const matches = ITEM_DATABASE.filter(([,name]) => foldText(name).includes(foldText(q))).slice(0, 8);
     if (!matches.length) { resultsEl.classList.add("hidden"); return; }
     resultsEl.innerHTML = matches.map(([id, name, cat, w, val]) =>
       `<button class="search-result-btn" data-dm-sell-item="${escapeHtml(name)}" data-dm-sell-val="${val}" type="button">
@@ -1765,7 +1643,7 @@ function renderDMTradePanel() {
     const fromId = document.querySelector("#dm-from-char").value;
     const from = state.characters.find(c => c.id === fromId);
     if (!from) return;
-    const matches = from.inventory.filter(i => i[1].toLowerCase().includes(q)).slice(0, 8);
+    const matches = from.inventory.filter(i => foldText(i[1]).includes(foldText(q))).slice(0, 8);
     if (!matches.length) { resultsEl.classList.add("hidden"); return; }
     resultsEl.innerHTML = matches.map(i =>
       `<button class="search-result-btn" data-dm-transfer-item="${escapeHtml(i[1])}" type="button">
@@ -1824,7 +1702,7 @@ function renderDMPanel() {
   if (summaryEl) {
     summaryEl.innerHTML = state.characters.map(ch => {
       const weight = carriedWeight(ch);
-      const capacity = (ch.attributes?.Fuerza || 10) * 15;
+      const capacity = carryCapacity(ch);
       const lastActivity = (state.activity[ch.id] || [])[0] || "Sin actividad reciente";
       const pendingCount = (ch.pendingTrades || []).length;
       return `<div class="dm-summary-row">
@@ -1970,7 +1848,7 @@ function renderHabilidades(item) {
 function renderClase(item) {
   const currentLevel = item.stats?.level || 1;
   const subclassNote = item.subclassName
-    ? `<p class="helper-copy" style="margin-bottom:14px">Subclase elegida: <strong style="color:var(--gold)">${escapeHtml(item.subclassName)}</strong> (aplica desde el nivel ${item.subclassFromLevel}). Las filas marcadas con "Asesino" son rasgos de esa subclase.</p>`
+    ? `<p class="helper-copy" style="margin-bottom:14px">Subclase elegida: <strong style="color:var(--gold)">${escapeHtml(item.subclassName)}</strong> (aplica desde el nivel ${item.subclassFromLevel}).</p>`
     : "";
   const rows = (item.classProgression || []).map(lvl => {
     const isCurrent = lvl.level === currentLevel;
@@ -1979,7 +1857,7 @@ function renderClase(item) {
     <div class="level-row${isCurrent ? ' is-current' : ''}">
       <div class="level-badge">${lvl.level}</div>
       <div class="level-body">
-        <div class="level-meta">Competencia +${lvl.prof} · Ataque furtivo ${lvl.sneak}${isCurrent ? ' · Nivel actual' : ''}</div>
+        <div class="level-meta">Competencia +${lvl.prof}${lvl.sneak ? ` · Ataque furtivo ${lvl.sneak}` : ''}${isCurrent ? ' · Nivel actual' : ''}</div>
         <h4>${(lvl.features || []).map(f => escapeHtml(f.name)).join(" + ")}</h4>
         ${featuresHTML}
       </div>
@@ -1992,12 +1870,11 @@ function renderClase(item) {
     : `<span class="helper-copy">Nivel maximo cargado (${currentLevel}).</span>`;
   document.querySelector("#clase-panel").innerHTML = `
     <div class="section-title-row">
-      <div><p class="eyebrow">Picaro · progresion 1-15</p><h2>Clase</h2></div>
+      <div><p class="eyebrow">${escapeHtml(item.identity || "")} · progresion</p><h2>Clase</h2></div>
       ${levelUpBtn}
     </div>
     ${subclassNote}
-    ${rows || '<p class="helper-copy">Sin datos de progresion.</p>'}
-    <p class="helper-copy" style="margin-top:10px">La campana deberia llegar hasta nivel 15. Si sigue mas alla, avisame y agrego los niveles 16 en adelante (incluye la ultima dote de Asesino en nivel 17).</p>
+    ${rows || '<p class="helper-copy">La progresion por nivel de esta clase todavia no esta cargada.</p>'}
   `;
 }
 
@@ -2305,7 +2182,7 @@ function renderInventory() {
 
   // Carry weight
   const weight = carriedWeight(item);
-  const capacity = (item.attributes.Fuerza || 0) * 15;
+  const capacity = carryCapacity(item);
   const weightPercent = capacity ? Math.min(100, weight / capacity * 100) : 0;
   document.querySelector("#carry-card").innerHTML = `
     <div class="carry-heading">
@@ -2902,7 +2779,7 @@ document.querySelector("#item-search").addEventListener("input", (event) => {
   const results = document.querySelector("#item-search-results");
   if (q.length < 2) { results.classList.add("hidden"); results.innerHTML = ""; return; }
   const matches = ITEM_DATABASE.filter(([id, name, cat, w, v, desc, src]) =>
-    name.toLowerCase().includes(q) || desc.toLowerCase().includes(q)
+    foldText(name).includes(foldText(q)) || foldText(desc).includes(foldText(q))
   ).slice(0, 8);
   if (!matches.length) { results.classList.add("hidden"); return; }
   results.classList.remove("hidden");
@@ -3163,7 +3040,7 @@ function switchCampaign(campaignId) {
   }
   activeCampaignId = campaignId;
   localStorage.setItem(ACTIVE_CAMPAIGN_KEY, campaignId);
-  ITEM_DATABASE = campaignId === "main" ? ITEM_DATABASE_2014 : ITEM_DATABASE_2024;
+  ITEM_DATABASE = ITEM_DATABASE_2024;
   activeCharacterId = null;
   document.querySelector("#trade-notification")?.remove();
   if (campaignId === "main") {
