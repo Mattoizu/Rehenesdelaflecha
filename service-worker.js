@@ -1,4 +1,4 @@
-const CACHE_NAME = "ciudadela-jugadores-v21";
+const CACHE_NAME = "ciudadela-jugadores-v22";
 const IMAGE_FILES = [
   "./grupo1.jpeg", "./grupo2.jpeg", "./grupo3.jpeg", "./grupo4.jpeg",
   "./portrait-kelsier.svg", "./portrait-kolin.svg", "./portrait-rokudan.svg",
@@ -24,7 +24,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== location.origin) return;
 
-  // NUNCA cachear código — siempre desde red
+  // NUNCA cachear c??digo ??? siempre desde red
   const isCode = url.pathname.endsWith(".js") ||
                  url.pathname.endsWith(".css") ||
                  url.pathname.endsWith(".html") ||
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Imágenes: cache first
+  // Im??genes: cache first
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
