@@ -296,11 +296,20 @@ function subscribeToChanges() {
   });
 }
 
+// Reinicio de inventario ordenado por el DM: si el personaje guardado no tiene esta marca,
+// su inventario, equipo y monedas se reemplazan una vez por los de initialCharacters.
+// Para volver a reiniciar a alguien, cambia su fecha.
+const INVENTORY_RESET = { kelsier: "2026-12-07", gromar: "2026-12-07", kolin: "2026-12-08" };
 function mergeRemoteState(saved) {
   if (!saved?.characters) return { characters: clone(initialCharacters), activity: {} };
   const characters = initialCharacters.map((initial) => {
-    const stored = saved.characters.find((item) => item.id === initial.id);
+    let stored = saved.characters.find((item) => item.id === initial.id);
     if (!stored) return clone(initial);
+    const reset = INVENTORY_RESET[initial.id];
+    if (reset && stored.inventoryReset !== reset) {
+      stored = { ...stored, inventory: clone(initial.inventory), equipped: clone(initial.equipped || []),
+        offHand: null, currency: clone(initial.currency), inventoryReset: reset };
+    }
     return {
       ...clone(initial),
       ...stored,
@@ -1207,7 +1216,6 @@ const WEIGHT_BY_ITEM = {
 // GRUPO 2024 — La Ciudadela Sombria (campana nueva, reglas D&D 2024)
 // Datos tomados de las fichas de Nivel20 de cada jugador.
 // Inventario: [id, nombre, cantidad, categoria, descripcion, ranura, peso (lb), precio (PO)]
-// Los objetos marcados "Por confirmar" aparecen en los ataques de la ficha pero no en su equipo.
 // ══════════════════════════════════════════════════════════════════
 const SKILL_INFO = [
   ["Acrobacias", "Des", "Mantener el equilibrio, caer de pie o escapar de un agarre con movimiento."],
@@ -1235,13 +1243,12 @@ function buildSkills(mods, prof = []) {
     name, stat, mod: mods[i], text: prof.includes(name) ? `${text} (competente)` : text,
   }));
 }
-const POR_CONFIRMAR = "Por confirmar: aparece en los ataques de la ficha, pero no en su equipo.";
 
 const initialCharacters = [
   {
     id: "kelsier", name: "Kelsier", player: "", initials: "KE", identity: "Guerrero infernal",
     portrait: "portrait-kelsier.svg",
-    appearance: "Piel cenicienta, cuernos rojos y contextura gruesa. Viste cota de malla y carga un hacha a dos manos.",
+    appearance: "Piel cenicienta, cuernos rojos y contextura gruesa. Viste cota de malla y lleva lanza y arco corto.",
     story: "Soldado del Underdark que mato a su propio senor al descubrir que su hija seria sacrificada a una entidad infernal. No logro rescatarla. Declarado traidor, solo busca encontrarla, sin importar el precio.",
     condition: "Sin condiciones.",
     languages: ["Comun", "Infracomun (natal)"],
@@ -1264,7 +1271,6 @@ const initialCharacters = [
     savingThrows: { Fuerza: 5, Destreza: 2, Constitucion: 4, Inteligencia: 1, Sabiduria: 0, Carisma: -1 },
     skills: buildSkills([2, 5, 1, -1, 1, -1, 1, 1, 2, 0, 1, 2, 0, 1, 1, 2, 0, 0], ["Atletismo", "Intimidacion", "Percepcion", "Persuasion"]),
     combatActions: [
-      { title: "Hacha a dos manos", text: "+5 para impactar. 1d12 + 3 cortante. Pesada, a dos manos. Maestria Hender: si impactas, puedes hacer otro ataque contra una segunda criatura a 1,5 m del objetivo (sin sumar tu modificador al dano). Una vez por turno." },
       { title: "Lanza", text: "+5 para impactar. 1d6 + 3 perforante (1d8 + 3 a dos manos). Arrojadiza 6/18 m. Maestria Debilitar: si impactas, el objetivo tiene desventaja en su siguiente tirada de ataque antes del inicio de tu proximo turno." },
       { title: "Arco corto", text: "+4 para impactar. 1d6 + 2 perforante. Municion 24/96 m, a dos manos. Maestria Molestar: si impactas, tienes ventaja en tu siguiente ataque contra ese objetivo." },
       { title: "Tomar aliento", text: "Accion adicional: 1d10 + 1 PG. 2 usos." },
@@ -1272,21 +1278,22 @@ const initialCharacters = [
     photos: [], sessionLog: [],
     stats: { level: 1, hp: 12, maxHp: 12, ac: 16, initiative: 2, speed: "9 metros", proficiency: 2, passivePerception: 12 },
     attributes: { Fuerza: 17, Destreza: 14, Constitucion: 14, Inteligencia: 12, Sabiduria: 10, Carisma: 8 },
-    attacks: ["Hacha a dos manos +5 - 1d12 + 3 cortante (Hender)", "Lanza +5 - 1d6 + 3 perforante (Debilitar)", "Arco corto +4 - 1d6 + 2 perforante (Molestar)"],
+    attacks: ["Lanza +5 - 1d6 + 3 perforante (Debilitar)", "Arco corto +4 - 1d6 + 2 perforante (Molestar)"],
     resources: ["Tomar aliento - 2 usos (1d10 + 1 PG)", "Atacante salvaje - 1 vez por turno", "Resistencia al fuego"],
     inventory: [
-      ["gran-hacha", "Hacha a dos manos", 1, "Equipo", "1d12 cortante. A dos manos, pesada. Maestría: Hender. " + POR_CONFIRMAR, "two-hands", 7, 30],
       ["cota-malla", "Cota de malla", 1, "Equipo", "Armadura pesada. CA 16. Fuerza 13 (si no, -3 m de velocidad). Desventaja en Sigilo. 10 minutos para ponerla, 5 para quitarla.", "armor", 55, 75],
       ["lanza", "Lanza", 1, "Equipo", "1d6 perforante. Arrojadiza (alcance 6/18), versátil (1d8). Maestría: Debilitar.", "main-hand", 3, 1],
       ["arco-corto", "Arco corto", 1, "Equipo", "1d6 perforante. A dos manos, munición (alcance 24/96; flecha). Maestría: Molestar.", "two-hands", 2, 25],
       ["flecha", "Flecha", 20, "Consumible", "Municion para arco. Se venden 20 por 1 PO. Tras el combate recuperas la mitad de las usadas.", "other", 0.05, 0.05],
-      ["aljaba", "Aljaba", 1, "Utilidad", "Contiene hasta 20 flechas.", "back", 1, 1],
-      ["set-juego", "Set de juego", 1, "Utilidad", "El juego en el que tiene competencia (por confirmar cual).", "other", 0, 0.1],
+      ["aljaba", "Aljaba (carcaj)", 1, "Utilidad", "Estuche para llevar flechas a la espalda. Caben hasta 20 flechas.", "back", 1, 1],
       ["utiles-sanador", "Utiles de sanador", 1, "Utilidad", "10 usos. Accion de utilizar: estabilizas a una criatura a 0 PG sin prueba de Sab (Medicina).", "other", 3, 5],
       ["ropa-viajero", "Ropas de viaje", 1, "Equipo", "Prendas resistentes para viajar por distintos entornos.", "body", 4, 2],
+      ["mochila", "Mochila", 1, "Utilidad", "Soporta hasta 15 kg en 30 l. Tambien sirve de alforja.", "other", 5, 2],
+      ["pocion-curacion", "Pocion de curacion", 1, "Consumible", "Objeto magico. Accion adicional: la bebes o se la das a una criatura a 1,5 m. Recupera 2d4 + 2 PG.", "other", 0.5, 50],
+      ["saco", "Saco", 1, "Utilidad", "Soporta hasta 15 kg en 30 l.", "other", 0.5, 0.01],
     ],
-    currency: { pc: 0, pp: 0, pe: 0, po: 14, ppt: 0 },
-    equipped: ["gran-hacha", "cota-malla", "ropa-viajero"],
+    currency: { pc: 0, pp: 0, pe: 0, po: 5, ppt: 0 },
+    equipped: ["cota-malla", "lanza", "ropa-viajero"],
     recommendations: [],
     memories: ["Mato a su senor para impedir el sacrificio de su hija, pero no logro salvarla.", "Su antiguo pueblo lo persigue como traidor.", "Su unico proposito es encontrar a su hija."],
   },
@@ -1323,7 +1330,7 @@ const initialCharacters = [
     attacks: ["Cimitarra +5 - 1d6 + 3 cortante (Mellar)", "Segunda cimitarra +5 - 1d6 cortante"],
     resources: ["Imponer las manos - reserva de 5 PG", "Espacios de conjuro nivel 1 - 2", "Armadura de mago - 1 gratis por descanso largo", "Inspiracion heroica - tras descanso largo"],
     inventory: [
-      ["cimitarra", "Cimitarra", 2, "Equipo", "1d6 cortante. Ligera, sutil. Maestría: Mellar. " + POR_CONFIRMAR, "main-hand", 3, 25],
+      ["cimitarra", "Cimitarra", 2, "Equipo", "1d6 cortante. Ligera, sutil. Maestría: Mellar.", "main-hand", 3, 25],
       ["herr-ladron", "Herramientas de ladron", 1, "Utilidad", "Destreza. Utilizar: forzar una cerradura (CD 15) o desarmar una trampa (CD 15).", "other", 1, 25],
       ["mochila", "Mochila", 1, "Utilidad", "Soporta hasta 15 kg en 30 l. Tambien sirve de alforja.", "other", 5, 2],
       ["bolas-metal", "Bolas de metal (bolsa)", 1, "Utilidad", "Accion de utilizar: cubren un cuadrado de 3 m a 3 m o menos de ti. Quien entre por primera vez en un turno: salvacion de Des CD 10 o cae derribado.", "other", 2, 1],
@@ -1381,8 +1388,8 @@ const initialCharacters = [
     resources: ["Inspiracion bardica - 3 usos (d6)", "Espacios de conjuro nivel 1 - 2", "Escudo - 1 gratis por descanso largo", "Resistencia al veneno"],
     inventory: [
       ["cuero-tachonado", "Armadura de cuero tachonado", 1, "Equipo", "Armadura ligera. CA 12 + mod. por Des. 1 minuto para ponerla o quitarla.", "armor", 13, 45],
-      ["ballesta-ligera", "Ballesta ligera", 1, "Equipo", "1d8 perforante. A dos manos, munición (alcance 24/96; virote), recarga. Maestría: Ralentizar. " + POR_CONFIRMAR, "two-hands", 5, 25],
-      ["baston", "Baston", 1, "Equipo", "1d6 contundente. Versátil (1d8). Maestría: Derribar. " + POR_CONFIRMAR, "main-hand", 4, 0.2],
+      ["ballesta-ligera", "Ballesta ligera", 1, "Equipo", "1d8 perforante. A dos manos, munición (alcance 24/96; virote), recarga. Maestría: Ralentizar.", "two-hands", 5, 25],
+      ["baston", "Baston", 1, "Equipo", "1d6 contundente. Versátil (1d8). Maestría: Derribar.", "main-hand", 4, 0.2],
       ["martillo-ligero", "Martillo ligero", 1, "Equipo", "1d4 contundente. Arrojadizo (alcance 6/18), ligero. Maestría: Mellar.", "main-hand", 2, 2],
       ["herr-soplador", "Herramientas de soplador de vidrio", 1, "Utilidad", "Inteligencia. Utilizar: saber que contuvo un objeto de vidrio en las ultimas 24 horas (CD 15). Fabricar: botella de cristal, catalejo, lupa, vial.", "other", 5, 30],
       ["aceite-frasco", "Aceite (frasco)", 3, "Consumible", "Combustible: 6 horas en lampara o linterna. Atacar: cambias un ataque por lanzarlo a 6 m (salvacion de Des); si el empapado sufre dano de fuego en 1 minuto, +5 de fuego.", "other", 1, 0.1],
@@ -1398,7 +1405,7 @@ const initialCharacters = [
   {
     id: "gromar", name: "Gromar", player: "", initials: "GR", identity: "Druida goliat",
     portrait: "portrait-gromar.svg",
-    appearance: "Goliat de 2,30 metros, piel grisacea, cabello largo y oscuro, ojos verdes y marcas tribales. Usa armadura de escamas, escudo y un baston de madera nudosa.",
+    appearance: "Goliat de 2,30 metros, piel grisacea, cabello largo y oscuro, ojos verdes y marcas tribales. Usa camisa de malla elfica, escudo y un baston de madera nudosa.",
     story: "Antiguo guia de viajeros en montanas y bosques. Su conexion con la naturaleza lo volvio druida, y se hizo aventurero para conocer nuevos territorios y proteger el equilibrio natural.",
     condition: "Sin condiciones. Falta elegir el beneficio de Linaje gigante.",
     languages: ["Comun", "Gigante", "Elfico", "Druidico"],
@@ -1434,8 +1441,8 @@ const initialCharacters = [
     attacks: ["Baston con Shillelagh +5 - 1d8 + 3 contundente", "Latigo de espinas +5 - 1d6 perforante", "Crear llama +5 - 1d8 fuego"],
     resources: ["Espacios de conjuro nivel 1 - 2", "Palabra de curacion - 1 gratis por descanso largo", "Linaje gigante - 2 usos (por elegir)"],
     inventory: [
-      ["baston", "Baston", 1, "Equipo", "1d6 contundente. Versátil (1d8). Maestría: Derribar. " + POR_CONFIRMAR, "main-hand", 4, 0.2],
-      ["cota-escamas", "Cota de escamas", 1, "Equipo", "Armadura media. CA 14 + mod. por Des (max. 2). Desventaja en Sigilo. 5 minutos para ponerla, 1 para quitarla.", "armor", 45, 50],
+      ["baston", "Baston", 1, "Equipo", "1d6 contundente. Versátil (1d8). Maestría: Derribar.", "main-hand", 4, 0.2],
+      ["malla-elfica", "Camisa de malla elfica", 1, "Equipo", "Objeto magico (armadura). Camisa de malla +1: armadura media, CA 14 + mod. por Des (max. 2). Sin desventaja en Sigilo. Se considera que tienes entrenamiento con ella aunque no lo tengas.", "armor", 20, 50],
       ["escudo", "Escudo", 1, "Equipo", "+2 a la CA. Ponerlo o quitarlo: accion de utilizar.", "shield", 6, 10],
       ["mochila", "Mochila", 1, "Utilidad", "Soporta hasta 15 kg en 30 l. Tambien sirve de alforja.", "other", 5, 2],
       ["petate", "Petate", 1, "Utilidad", "Dentro de el superas automaticamente las salvaciones contra el frio extremo.", "other", 7, 1],
@@ -1454,7 +1461,7 @@ const initialCharacters = [
       ["ropa-viajero", "Ropas de viaje", 1, "Equipo", "Prendas resistentes para viajar por distintos entornos.", "body", 4, 2],
     ],
     currency: { pc: 0, pp: 5, pe: 0, po: 4, ppt: 0 },
-    equipped: ["baston", "cota-escamas", "escudo", "ropa-viajero"],
+    equipped: ["baston", "malla-elfica", "escudo", "ropa-viajero"],
     recommendations: [],
     memories: ["Fue guia de viajeros en montanas y bosques.", "Siente especial respeto por los bosques y las montanas.", "Comprende mejor a la naturaleza que a las personas."],
   },
