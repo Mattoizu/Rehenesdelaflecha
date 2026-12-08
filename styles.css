@@ -2061,3 +2061,12 @@ button[data-edit-item] { font-size: .82rem; }
   .hero-card.hero-home { padding: 16px; }
   .hero-emblem { width: min(240px, 72vw); margin-bottom: 12px; }
 }
+
+/* Celular: la fila de pestanas del inventario ensanchaba la lista y toda la app se corria a la derecha */
+.inventory-list { grid-template-columns: minmax(0, 1fr); }
+.inv-tabs { flex-wrap: wrap; }
+.inventory-item > * { min-width: 0; }
+.item-desc { overflow-wrap: anywhere; }
+html, body { overflow-x: clip; }
+.topbar .brand-button { min-width: 0; flex-shrink: 1; overflow: hidden; }
+.topbar .brand-button strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
